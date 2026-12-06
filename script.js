@@ -75,6 +75,9 @@ const passwordSubmitBtn=$("password-submit-btn"),passwordCancelBtn=$("password-c
 const shareModal=$("share-modal"),shareCloseBtn=$("share-close-btn"),shareLinkInput=$("share-link-input"),shareCopyBtn=$("share-copy-btn");
 const noteContextMenu=$("note-context-menu"),highlightPicker=$("highlight-picker");
 const undoToast=$("undo-toast"),undoBtn=$("undo-btn"),undoProgress=$("undo-progress"),undoToastText=$("undo-toast-text");
+/* subtitle view (new) */
+const subtitleModal=$("subtitle-modal"),subtitleCloseBtn=$("subtitle-close-btn");
+const subtitleBody=$("subtitle-body"),subtitleWordsSelect=$("subtitle-words-per-line");
 
 let currentUser=null;
 let notes=[];
@@ -89,7 +92,7 @@ let currentEditorColor="default",currentComposerColor="default";
 let lastFocusedEditable=null;
 let saveTimer=null,isSavingActiveNote=false,saveQueued=false,saveStatusTimer=null;
 let lastLocalEditAt=0;
-let menuNoteId=null,collabNoteId=null,labelNoteId=null;
+let menuNoteId=null,collabNoteId=null,labelNoteId=null,subtitleNoteId=null;
 let fontCache={};
 let lastHighlightColor="#ffe066";
 let signInInProgress=false;
@@ -248,8 +251,7 @@ function wrapHexCodesAndLinks(root){
     parent.replaceChild(frag,n);
   }
 }
-
-/* ═══ FIX 1: caret preserved via DOM marker (handles empty new lines) ═══ */
+/* FIX: caret preserved via DOM marker (handles empty new lines) */
 function decorateEditable(el){
   if(!el)return;
   const hadFocus=el.contains(document.activeElement);
@@ -1451,6 +1453,7 @@ function openNoteMenu(noteId,anchorEl){
     <button class="context-item" data-action="label"><i class="fa-solid fa-tag"></i> Add label</button>
     <button class="context-item" data-action="collab"><i class="fa-solid fa-users"></i> Collaborators</button>
     <button class="context-item" data-action="copy"><i class="fa-regular fa-copy"></i> Make a copy</button>
+    <button class="context-item" data-action="subtitle"><i class="fa-solid fa-align-left"></i> View as subtitle</button>
     ${isOwner?`<button class="context-item ${isPublic?"active":""}" data-action="public"><i class="fa-solid fa-share-nodes"></i> ${isPublic?"Public share (on)":"Public share"}</button>`:""}
     ${isOwner&&isPublic?`<button class="context-item" data-action="copylink"><i class="fa-solid fa-link"></i> Copy share link</button>`:""}
     ${isOwner?`<button class="context-item ${isLocked?"active":""}" data-action="lock"><i class="fa-solid ${isLocked?"fa-lock":"fa-unlock"}"></i> ${isLocked?"Unlock note":"Lock as private"}</button>`:""}
@@ -1472,6 +1475,7 @@ function openNoteMenu(noteId,anchorEl){
       if(action==="label")openLabelModal(noteId);
       else if(action==="collab")openCollabModal(noteId);
       else if(action==="copy")makeCopyOfNote(noteId);
+      else if(action==="subtitle")openSubtitleModal(noteId);
       else if(action==="public")togglePublicShare(noteId);
       else if(action==="copylink")openShareModalForNote(noteId);
       else if(action==="lock")toggleLockNote(noteId);
@@ -1675,6 +1679,99 @@ async function leaveNote(){
   }
 }
 
+/* ═══ Subtitle view (new) ═══ */
+function extractNotePlainText(note){
+  const safe=sanitizeHTML(note.body||"");
+  const holder=document.createElement("div");
+  holder.style.cssText="position:fixed;top:0;left:-9999px;opacity:0;pointer-events:none;";
+  holder.innerHTML=safe;
+  holder.querySelectorAll(".pwd-mask").forEach(m=>{
+    m.replaceWith(document.createTextNode(decodePwd(m.dataset.pwd||"")));
+  });
+  document.body.appendChild(holder);
+  let text="";
+  try{ text=holder.innerText||""; }catch(e){ text=holder.textContent||""; }
+  holder.remove();
+  return text.replace(/\u00a0/g," ").replace(/\r\n/g,"\n").replace(/\r/g,"\n");
+}
+function openSubtitleModal(noteId){
+  const note=notes.find(n=>n.id===noteId);if(!note)return;
+  subtitleNoteId=noteId;
+  subtitleModal.classList.add("open");subtitleModal.setAttribute("aria-hidden","false");
+  renderSubtitleView();
+}
+function closeSubtitleModal(){
+  subtitleModal.classList.remove("open");subtitleModal.setAttribute("aria-hidden","true");
+  subtitleNoteId=null;
+  subtitleBody.innerHTML="";
+}
+async function copySubtitleWord(el){
+  const word=(el.dataset.word||el.textContent||"").trim();
+  if(!word)return;
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(word);
+    }else{
+      const ta=document.createElement("textarea");
+      ta.value=word;ta.style.position="fixed";ta.style.opacity="0";
+      document.body.appendChild(ta);ta.select();
+      document.execCommand("copy");ta.remove();
+    }
+    el.classList.add("copied");
+    setTimeout(()=>el.classList.remove("copied"),700);
+    toast(`Copied: "${word}"`,"success");
+  }catch(err){
+    toast("Could not copy.","error");
+  }
+}
+function renderSubtitleView(){
+  const note=notes.find(n=>n.id===subtitleNoteId);
+  if(!note){subtitleBody.innerHTML="";return;}
+  const wordsPerLine=Math.max(1,parseInt(subtitleWordsSelect.value,10)||5);
+  const text=extractNotePlainText(note);
+  const words=text.split(/\s+/).filter(w=>w.length>0);
+  if(!words.length){
+    subtitleBody.innerHTML='<div class="subtitle-empty"><i class="fa-solid fa-align-left" style="font-size:28px;opacity:.4;display:block;margin-bottom:10px"></i>This note is empty.</div>';
+    return;
+  }
+  const lines=[];
+  for(let i=0;i<words.length;i+=wordsPerLine){
+    lines.push(words.slice(i,i+wordsPerLine));
+  }
+  subtitleBody.innerHTML=lines.map((lineWords,idx)=>{
+    const lineHtml=lineWords.map(w=>`<span class="subtitle-word" data-word="${escapeHTML(w)}">${escapeHTML(w)}</span>`).join(" ");
+    return `<div class="subtitle-line"><span class="subtitle-line-num">${idx+1}</span><span>${lineHtml}</span></div>`;
+  }).join("");
+  subtitleBody.querySelectorAll(".subtitle-word").forEach(el=>{
+    el.addEventListener("dblclick",(e)=>{
+      e.preventDefault();e.stopPropagation();
+      copySubtitleWord(el);
+    });
+    el.addEventListener("touchstart",(e)=>{
+      const t=e.touches[0];
+      el._touchStart={x:t.clientX,y:t.clientY,time:Date.now()};
+    },{passive:true});
+    el.addEventListener("touchend",(e)=>{
+      if(!el._touchStart)return;
+      const t=e.changedTouches[0];
+      const dx=Math.abs(t.clientX-el._touchStart.x);
+      const dy=Math.abs(t.clientY-el._touchStart.y);
+      const dt=Date.now()-el._touchStart.time;
+      const wasTap=dx<12&&dy<12&&dt<300;
+      el._touchStart=null;
+      if(!wasTap)return;
+      const now=Date.now();
+      if(now-(el._lastTap||0)<350){
+        e.preventDefault();e.stopPropagation();
+        copySubtitleWord(el);
+        el._lastTap=0;
+      }else{
+        el._lastTap=now;
+      }
+    });
+  });
+}
+
 function openSettingsModal(){settingsModal.classList.add("open");settingsModal.setAttribute("aria-hidden","false");updateCurrentFontUI();updatePasswordUI();}
 function closeSettingsModal(){settingsModal.classList.remove("open");settingsModal.setAttribute("aria-hidden","true");}
 function openShortcutsModal(){
@@ -1849,17 +1946,15 @@ editorHideBtn.addEventListener("click",()=>{
   wrapSelectionAsPassword();
 });
 
-/* ═══ FIX 2: copy uses innerText so newlines + spaces are preserved on phone ═══ */
+/* FIX: copy uses innerText so newlines + spaces are preserved on phone */
 editorCopyAllBtn.addEventListener("click",async()=>{
   const title=(editorTitle.value||"").trim();
 
-  // Build an off-screen but rendered holder so innerText yields real line breaks
   const holder=document.createElement("div");
   holder.style.cssText="position:fixed;top:0;left:-9999px;opacity:0;pointer-events:none;";
   const clone=editorBody.cloneNode(true);
   clone.removeAttribute("id");
   clone.removeAttribute("contenteditable");
-  // Replace pwd-masks with real password text
   clone.querySelectorAll(".pwd-mask").forEach(m=>{
     m.replaceWith(document.createTextNode(decodePwd(m.dataset.pwd||"")));
   });
@@ -1870,7 +1965,6 @@ editorCopyAllBtn.addEventListener("click",async()=>{
   try{ body=holder.innerText||""; }catch(e){ body=holder.textContent||""; }
   holder.remove();
 
-  // Normalize NBSP → space, CRLF/CR → LF, trim trailing blank lines
   body=body.replace(/\u00a0/g," ").replace(/\r\n/g,"\n").replace(/\r/g,"\n").replace(/\n+$/,"");
 
   const text=title&&body?title+"\n\n"+body:(title||body);
@@ -1910,6 +2004,11 @@ recycleModal.addEventListener("click",e=>{if(e.target===recycleModal)closeRecycl
 removedCloseBtn.addEventListener("click",closeRemovedModal);
 removedModal.addEventListener("click",e=>{if(e.target===removedModal)closeRemovedModal();});
 undoBtn.addEventListener("click",undoLastAction);
+
+/* subtitle view listeners (new) */
+subtitleCloseBtn.addEventListener("click",closeSubtitleModal);
+subtitleModal.addEventListener("click",e=>{if(e.target===subtitleModal)closeSubtitleModal();});
+subtitleWordsSelect.addEventListener("change",renderSubtitleView);
 
 document.querySelectorAll(".format-btn[data-format]").forEach(btn=>{
   btn.addEventListener("mousedown",e=>e.preventDefault());
@@ -1967,6 +2066,7 @@ document.addEventListener("keydown",e=>{
     if(!highlightPicker.classList.contains("hidden")){closeHighlightPicker();return;}
     if(!noteContextMenu.classList.contains("hidden")){closeNoteMenu();return;}
     if(shareModal.classList.contains("open")){closeShareModal();return;}
+    if(subtitleModal.classList.contains("open")){closeSubtitleModal();return;}
     if(passwordModal.classList.contains("open")){closePasswordModal(false);return;}
     if(editorModal.classList.contains("open")){e.preventDefault();closeEditor();return;}
     if(!composerExpanded.classList.contains("hidden")){e.preventDefault();collapseComposer({reset:true});return;}
