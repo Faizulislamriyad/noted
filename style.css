@@ -484,3 +484,95 @@ img{max-width:100%;display:block}
 @media(max-width:900px){
   .editor-color-row{padding:8px 18px 10px}
 }
+/* ═══ NEW: Reminder marquee banner ═══ */
+.reminder-banner{
+  position:relative;
+  display:flex;align-items:center;
+  height:32px;overflow:hidden;
+  border-top:1px solid var(--sep);
+  background:linear-gradient(90deg,rgba(26,115,232,.12),rgba(138,180,248,.18));
+  font-size:13px;font-weight:700;
+}
+.reminder-marquee{
+  display:inline-block;white-space:nowrap;
+  padding-left:100%;
+  animation:marqueeScroll 25s linear infinite;
+  color:var(--accent);
+}
+.reminder-marquee:hover{animation-play-state:paused}
+@keyframes marqueeScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+[data-theme="dark"] .reminder-banner{background:linear-gradient(90deg,rgba(138,180,248,.14),rgba(166,200,250,.1))}
+.reminder-item{padding:0 4px}
+.reminder-item + .reminder-item::before{content:"  •  ";color:var(--text-muted);padding-right:8px}
+
+/* ═══ NEW: Notification badge ═══ */
+.notif-badge{
+  position:absolute;top:2px;right:2px;
+  min-width:16px;height:16px;padding:0 4px;
+  border-radius:999px;background:var(--danger);color:#fff;
+  font-size:9.5px;font-weight:800;
+  display:grid;place-items:center;line-height:1;
+  pointer-events:none;
+}
+
+/* ═══ NEW: Notifications panel ═══ */
+.notifications-panel{max-width:520px}
+.notif-toolbar{display:flex;justify-content:space-between;gap:8px;margin-bottom:12px}
+.notif-list{display:flex;flex-direction:column;gap:8px}
+.notif-item{
+  display:flex;gap:10px;padding:10px 12px;position:relative;
+  border:1px solid var(--border);border-radius:12px;background:var(--surface);
+  cursor:pointer;transition:.12s;
+}
+.notif-item:hover{background:var(--surface-2)}
+.notif-item.unread{background:rgba(26,115,232,.06);border-color:rgba(26,115,232,.28)}
+.notif-icon{
+  width:34px;height:34px;flex-shrink:0;border-radius:10px;
+  display:grid;place-items:center;background:var(--surface-2);
+  color:var(--accent);font-size:14px;
+}
+.notif-item.unread .notif-icon{background:rgba(26,115,232,.18)}
+.notif-body{flex:1;min-width:0;padding-right:22px}
+.notif-title{font-size:13px;font-weight:800;margin:0 0 2px;color:var(--text)}
+.notif-text{font-size:12px;color:var(--text-muted);margin:0;line-height:1.4;word-break:break-word}
+.notif-time{font-size:10.5px;color:var(--text-muted);margin-top:4px}
+.notif-del{
+  position:absolute;top:6px;right:6px;
+  width:22px;height:22px;display:grid;place-items:center;
+  border:0;border-radius:50%;background:transparent;color:var(--text-muted);
+  font-size:10px;cursor:pointer;
+}
+.notif-del:hover{background:rgba(217,48,37,.1);color:var(--danger)}
+
+/* ═══ NEW: Reminder modal + weekly inputs ═══ */
+.reminder-panel{max-width:560px}
+.weekly-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.weekly-row{display:flex;align-items:center;gap:8px}
+.weekly-day{
+  flex-shrink:0;width:80px;text-align:center;
+  font-size:11px;font-weight:800;text-transform:uppercase;
+  letter-spacing:.05em;color:var(--text-muted);
+  background:var(--surface-2);padding:9px 6px;border-radius:8px;
+}
+.weekly-row input{
+  flex:1;min-width:0;padding:10px 12px;
+  border:1px solid var(--border);border-radius:10px;
+  background:var(--surface);color:var(--text);font-size:13px;outline:0;
+}
+.weekly-row input:focus{border-color:var(--accent)}
+@media(max-width:900px){
+  .weekly-row input{font-size:16px}
+}
+
+/* ═══ NEW: Schedule delete badge on note card ═══ */
+.note-schedule-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  margin-top:8px;padding:3px 9px;border-radius:999px;
+  background:rgba(251,188,4,.18);color:#b06000;
+  font-size:10.5px;font-weight:800;
+}
+[data-theme="dark"] .note-schedule-badge{color:#fbbc04}
+.danger-text{color:var(--danger) !important}
+
+/* Fix preview text-size */
+.note-preview p,.note-preview div{margin:0;font-size:inherit;line-height:inherit}

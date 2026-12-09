@@ -64,6 +64,10 @@
         <button class="icon-btn" id="shortcuts-btn" type="button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
           <i class="fa-solid fa-keyboard"></i>
         </button>
+        <button class="icon-btn" id="notifications-btn" type="button" title="Notifications" aria-label="Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
+        </button>
         <button class="icon-btn" id="settings-btn" type="button" title="Settings" aria-label="Settings">
           <i class="fa-solid fa-gear"></i>
         </button>
@@ -86,6 +90,9 @@
         </div>
       </div>
     </div>
+    <div class="reminder-banner hidden" id="reminder-banner">
+      <div class="reminder-marquee" id="reminder-marquee"></div>
+    </div>
   </header>
 
   <div class="drawer-overlay" id="drawer-overlay"></div>
@@ -99,6 +106,9 @@
       <div class="drawer-labels" id="drawer-labels"></div>
     </div>
     <div class="drawer-divider"></div>
+    <button class="drawer-item" id="drawer-reminders-btn" type="button">
+      <i class="fa-solid fa-bell"></i> Reminders
+    </button>
     <button class="drawer-item" id="drawer-removed-btn" type="button">
       <i class="fa-solid fa-box-archive"></i> Removed Notes
       <span class="drawer-item-badge hidden" id="drawer-removed-badge">0</span>
@@ -177,7 +187,7 @@
         <button class="icon-btn format-btn" type="button" data-format="bold" title="Bold (Ctrl+B)" aria-label="Bold"><i class="fa-solid fa-bold"></i></button>
         <button class="icon-btn format-btn" type="button" data-format="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i class="fa-solid fa-italic"></i></button>
         <button class="icon-btn format-btn" type="button" data-format="underline" title="Underline (Ctrl+U)" aria-label="Underline"><i class="fa-solid fa-underline"></i></button>
-        <button class="icon-btn format-btn hl-trigger" type="button" data-format="highlight" title="Highlight (click to toggle, right-click / long-press for colors)" aria-label="Highlight">
+        <button class="icon-btn format-btn hl-trigger" type="button" data-format="highlight" title="Highlight" aria-label="Highlight">
           <i class="fa-solid fa-highlighter"></i><i class="fa-solid fa-caret-down hl-caret"></i>
         </button>
         <button class="icon-btn format-btn" type="button" id="editor-hide-btn" title="Hide selected as password (Ctrl+Q)" aria-label="Hide selected">
@@ -370,7 +380,6 @@
   </div>
 </div>
 
-<!-- Subtitle view modal -->
 <div class="modal-overlay" id="subtitle-modal" aria-hidden="true">
   <div class="modal-panel subtitle-panel" role="dialog" aria-modal="true">
     <div class="modal-header">
@@ -381,16 +390,9 @@
       <div class="subtitle-controls">
         <label for="subtitle-words-per-line">Words per line</label>
         <select id="subtitle-words-per-line">
-          <option value="3">3</option>
-          <option value="4">4</option>
-          <option value="5" selected>5</option>
-          <option value="6">6</option>
-          <option value="7">7</option>
-          <option value="8">8</option>
-          <option value="10">10</option>
-          <option value="12">12</option>
-          <option value="15">15</option>
-          <option value="20">20</option>
+          <option value="3">3</option><option value="4">4</option><option value="5" selected>5</option>
+          <option value="6">6</option><option value="7">7</option><option value="8">8</option>
+          <option value="10">10</option><option value="12">12</option><option value="15">15</option><option value="20">20</option>
         </select>
         <span class="subtitle-hint"><i class="fa-solid fa-hand-pointer"></i> Double-click / double-tap a word to copy it</span>
       </div>
@@ -413,6 +415,77 @@
     <div class="editor-footer" style="justify-content:flex-end;gap:8px">
       <button class="text-btn" id="password-cancel-btn" type="button">Cancel</button>
       <button class="primary-btn" id="password-submit-btn" type="button">Unlock</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Reminders Modal ═══ -->
+<div class="modal-overlay" id="reminder-modal" aria-hidden="true">
+  <div class="modal-panel reminder-panel" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-bell"></i> Reminders</h2>
+      <button class="icon-btn" id="reminder-close-btn" type="button"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="settings-section">
+        <h3>Remind me note</h3>
+        <p>Write a note that scrolls below the header (always visible).</p>
+        <div class="settings-input-col">
+          <input type="text" id="remind-single-input" placeholder="e.g. Call mom at 6pm" maxlength="200" />
+        </div>
+        <div class="button-row">
+          <button class="primary-btn" id="remind-single-save-btn" type="button"><i class="fa-solid fa-check"></i> Save</button>
+          <button class="text-btn" id="remind-single-clear-btn" type="button">Clear</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <h3>Weekly reminders</h3>
+        <p>Each day's reminder scrolls only on that specific day.</p>
+        <div class="weekly-list" id="weekly-list"></div>
+        <button class="primary-btn" id="weekly-save-btn" type="button"><i class="fa-solid fa-check"></i> Save all</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Notifications Modal ═══ -->
+<div class="modal-overlay" id="notifications-modal" aria-hidden="true">
+  <div class="modal-panel notifications-panel" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-bell"></i> Notifications</h2>
+      <button class="icon-btn" id="notifications-close-btn" type="button"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="notif-toolbar">
+        <button class="text-btn" id="notif-mark-all-read-btn" type="button"><i class="fa-solid fa-check-double"></i> Mark all read</button>
+        <button class="text-btn danger-text" id="notif-clear-all-btn" type="button"><i class="fa-solid fa-trash"></i> Clear all</button>
+      </div>
+      <div class="notif-list" id="notif-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Schedule Delete Modal ═══ -->
+<div class="modal-overlay" id="schedule-delete-modal" aria-hidden="true">
+  <div class="modal-panel" role="dialog" aria-modal="true" style="max-width:460px">
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-clock"></i> Schedule Delete</h2>
+      <button class="icon-btn" id="schedule-delete-close-btn" type="button"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-sub">This note will be deleted automatically at the selected time. Keep the app open when the timer fires — otherwise deletion will happen the next time you're online.</p>
+      <div class="settings-input-col">
+        <label style="font-size:12px;font-weight:700;color:var(--text-muted)">Delete at</label>
+        <input type="datetime-local" id="schedule-delete-input" />
+      </div>
+      <p class="auth-error" id="schedule-delete-error" role="alert" style="min-height:16px;margin-top:8px;text-align:left"></p>
+    </div>
+    <div class="editor-footer" style="justify-content:space-between;gap:8px">
+      <button class="text-btn danger-text" id="schedule-delete-cancel-btn" type="button"><i class="fa-solid fa-ban"></i> Cancel schedule</button>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button class="text-btn" id="schedule-delete-close-footer" type="button">Close</button>
+        <button class="primary-btn" id="schedule-delete-confirm-btn" type="button">Schedule</button>
+      </div>
     </div>
   </div>
 </div>

@@ -33,8 +33,10 @@ const $=id=>document.getElementById(id);
 const appLoader=$("app-loader"),authScreen=$("auth-screen"),appRoot=$("app");
 const googleSigninBtn=$("google-signin-btn"),authError=$("auth-error");
 const themeToggle=$("theme-toggle"),settingsBtn=$("settings-btn"),shortcutsBtn=$("shortcuts-btn");
+const notificationsBtn=$("notifications-btn"),notifBadge=$("notif-badge");
 const drawerBtn=$("drawer-btn"),drawer=$("drawer"),drawerOverlay=$("drawer-overlay"),drawerCloseBtn=$("drawer-close-btn");
 const drawerLabels=$("drawer-labels"),drawerRecycleBtn=$("drawer-recycle-btn"),drawerRemovedBtn=$("drawer-removed-btn"),drawerProtectedBtn=$("drawer-protected-btn");
+const drawerRemindersBtn=$("drawer-reminders-btn");
 const drawerRemovedBadge=$("drawer-removed-badge"),drawerRecycleBadge=$("drawer-recycle-badge");
 const userAvatar=$("user-avatar"),userMenuBtn=$("user-menu-btn"),userMenu=$("user-menu");
 const userMenuAvatar=$("user-menu-avatar"),userName=$("user-name"),userEmail=$("user-email");
@@ -78,10 +80,21 @@ const noteContextMenu=$("note-context-menu"),highlightPicker=$("highlight-picker
 const undoToast=$("undo-toast"),undoBtn=$("undo-btn"),undoProgress=$("undo-progress"),undoToastText=$("undo-toast-text");
 const subtitleModal=$("subtitle-modal"),subtitleCloseBtn=$("subtitle-close-btn");
 const subtitleBody=$("subtitle-body"),subtitleWordsSelect=$("subtitle-words-per-line");
+/* NEW */
+const reminderBanner=$("reminder-banner"),reminderMarquee=$("reminder-marquee");
+const reminderModal=$("reminder-modal"),reminderCloseBtn=$("reminder-close-btn");
+const remindSingleInput=$("remind-single-input"),remindSingleSaveBtn=$("remind-single-save-btn"),remindSingleClearBtn=$("remind-single-clear-btn");
+const weeklyListEl=$("weekly-list"),weeklySaveBtn=$("weekly-save-btn");
+const notificationsModal=$("notifications-modal"),notificationsCloseBtn=$("notifications-close-btn");
+const notifListEl=$("notif-list"),notifMarkAllReadBtn=$("notif-mark-all-read-btn"),notifClearAllBtn=$("notif-clear-all-btn");
+const scheduleDeleteModal=$("schedule-delete-modal"),scheduleDeleteCloseBtn=$("schedule-delete-close-btn");
+const scheduleDeleteInput=$("schedule-delete-input"),scheduleDeleteError=$("schedule-delete-error");
+const scheduleDeleteConfirmBtn=$("schedule-delete-confirm-btn"),scheduleDeleteCancelBtn=$("schedule-delete-cancel-btn");
+const scheduleDeleteCloseFooter=$("schedule-delete-close-footer");
 
 let currentUser=null;
 let notes=[];
-let unsubscribeNotes=null,unsubscribeUsers=null;
+let unsubscribeNotes=null,unsubscribeUsers=null,unsubscribeNotifications=null;
 let allUsers=[];
 let hasLoadedNotes=false;
 let activeNoteId=null,activeNote=null;
@@ -108,6 +121,16 @@ let passwordPromptShownFor=new Set(),composerPasswordPrompted=false;
 const pwdMaskHandlersAttached=new WeakSet();
 let lastNonCollapsedRange=null,lastRangeEditable=null;
 let editorUndoStack=[],editorRedoStack=[],historyTimer=null;
+/* NEW */
+let currentReminder="";
+let weeklyReminders={mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""};
+let notifications=[];
+let scheduleDeleteNoteId=null;
+let scheduledDeleteCheckTimer=null;
+
+const DAY_KEYS=["sun","mon","tue","wed","thu","fri","sat"];
+const DAY_LABELS={mon:"Monday",tue:"Tuesday",wed:"Wednesday",thu:"Thursday",fri:"Friday",sat:"Saturday",sun:"Sunday"};
+const DAY_ORDER=["mon","tue","wed","thu","fri","sat","sun"];
 
 document.addEventListener("selectionchange",()=>{
   const sel=window.getSelection();
@@ -154,6 +177,7 @@ function avatarHTML(photo,name,size="sm"){const p=safeImageURL(photo);if(p)retur
 function timeMs(ts){if(!ts)return 0;if(typeof ts==="number")return ts;if(typeof ts.toMillis==="function")return ts.toMillis();if(ts instanceof Date)return ts.getTime();return 0;}
 function createdTime(n){return timeMs(n.createdAt)||Number(n.clientCreatedAt)||0;}
 function timeAgo(ts){const ms=timeMs(ts);if(!ms)return"Just now";const s=Math.max(0,Math.floor((Date.now()-ms)/1000));if(s<60)return"Just now";const m=Math.floor(s/60);if(m<60)return`${m}m ago`;const h=Math.floor(m/60);if(h<24)return`${h}h ago`;const d=Math.floor(h/24);if(d<7)return`${d}d ago`;return new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).format(new Date(ms));}
+function timeUntil(ts){const ms=Number(ts)||timeMs(ts);if(!ms)return"";const diff=ms-Date.now();if(diff<=0)return"soon";const s=Math.floor(diff/1000);const m=Math.floor(s/60);const h=Math.floor(m/60);const d=Math.floor(h/24);if(d>0)return`in ${d}d`;if(h>0)return`in ${h}h`;if(m>0)return`in ${m}m`;return`in ${s}s`;}
 function daysAgo(ts){const ms=timeMs(ts);if(!ms)return 0;return Math.floor((Date.now()-ms)/(1000*60*60*24));}
 function normalizeColor(c){return COLOR_NAMES.has(c)?c:"default";}
 function rgbToHex(rgb){if(!rgb)return null;const m=rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);if(!m){return rgb.startsWith("#")?rgb.toLowerCase():null;}const hex="#"+[m[1],m[2],m[3]].map(n=>parseInt(n,10).toString(16).padStart(2,"0")).join("");return hex;}
@@ -195,7 +219,6 @@ function setCaretCharOffset(container,offset){
   try{sel.removeAllRanges();sel.addRange(range);}catch(e){}
 }
 
-/* HEX + URL decoration */
 function refreshHexCodeStyles(root){
   if(!root)return;
   root.querySelectorAll('.hex-code').forEach(span=>{
@@ -253,7 +276,6 @@ function wrapHexCodesAndLinks(root){
     parent.replaceChild(frag,n);
   }
 }
-/* FIX: caret preserved via DOM marker (handles empty new lines) */
 function decorateEditable(el){
   if(!el)return;
   const hadFocus=el.contains(document.activeElement);
@@ -276,11 +298,8 @@ function decorateEditable(el){
     parent.removeChild(marker);
     try{
       const r=document.createRange();
-      if(next&&next.parentNode===parent){
-        r.setStartBefore(next);
-      }else{
-        r.setStart(parent,parent.childNodes.length);
-      }
+      if(next&&next.parentNode===parent){r.setStartBefore(next);}
+      else{r.setStart(parent,parent.childNodes.length);}
       r.collapse(true);
       sel.removeAllRanges();
       sel.addRange(r);
@@ -301,7 +320,6 @@ document.addEventListener('click',(e)=>{
   if(href&&/^https?:\/\//i.test(href))window.open(href,'_blank','noopener,noreferrer');
 },true);
 
-/* Password mask */
 function buildPwdMaskElement(doc,pwd){
   const mask=doc.createElement("span");
   mask.className="pwd-mask";mask.setAttribute("contenteditable","false");
@@ -547,15 +565,20 @@ async function loadUserPasswordHash(){
       userSecurityAnswerHash=data.securityAnswerHash||null;
       userLabels=Array.isArray(data.labels)?data.labels.filter(l=>typeof l==="string"&&l.length>0):[];
       userCollabPolicy=data.collabPolicy==="noone"?"noone":"anyone";
+      currentReminder=data.remindMeNote||"";
+      weeklyReminders=data.weeklyReminders||{mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""};
     }else{
       userPasswordHash=null;userSecurityAnswerHash=null;userLabels=[];userCollabPolicy="anyone";
+      currentReminder="";weeklyReminders={mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""};
     }
   }catch(e){
     userPasswordHash=null;userSecurityAnswerHash=null;userLabels=[];userCollabPolicy="anyone";
+    currentReminder="";weeklyReminders={mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""};
   }
   updatePasswordUI();
   updateCollabPolicyUI();
   renderDrawerLabels();
+  renderReminderBanner();
 }
 
 function subscribeToUsers(){
@@ -613,29 +636,37 @@ function showApp(user){
   currentUser=user;
   authScreen.classList.add("hidden");appRoot.classList.remove("hidden");appLoader.classList.add("hidden");
   updateUserUI(user);upsertUserProfile(user);loadUserPasswordHash();
-  subscribeToUsers();loadOwnFont();subscribeToNotes();
+  subscribeToUsers();loadOwnFont();subscribeToNotes();subscribeToNotifications();
   if(pendingJoinShareId){
     const joinId=pendingJoinShareId;pendingJoinShareId=null;
     try{const u=new URL(window.location.href);u.searchParams.delete("join");window.history.replaceState({},"",u.toString());}catch(e){}
     setTimeout(()=>handleJoinPublicNote(joinId),700);
+  }
+  if(!scheduledDeleteCheckTimer){
+    scheduledDeleteCheckTimer=setInterval(checkScheduledDeletes,30*1000);
+    setTimeout(checkScheduledDeletes,2000);
   }
 }
 function showAuthScreen(){
   currentUser=null;
   if(unsubscribeNotes){unsubscribeNotes();unsubscribeNotes=null;}
   if(unsubscribeUsers){unsubscribeUsers();unsubscribeUsers=null;}
-  notes=[];allUsers=[];hasLoadedNotes=false;
+  if(unsubscribeNotifications){unsubscribeNotifications();unsubscribeNotifications=null;}
+  notes=[];allUsers=[];notifications=[];hasLoadedNotes=false;
   activeNoteId=null;activeNote=null;pendingRemoteNote=null;activeNoteMissingAt=null;
   clearTimeout(pendingRemoteApplyTimer);pendingRemoteApplyTimer=null;
   clearTimeout(decoratorTimer);decoratorTimer=null;
   activeLabelFilter=null;specialFilter=null;unlockedNoteIds.clear();
   userPasswordHash=null;userSecurityAnswerHash=null;editorDirty=false;
-  userLabels=[];userCollabPolicy="anyone";
+  userLabels=[];userCollabPolicy="anyone";currentReminder="";weeklyReminders={mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""};
+  if(scheduledDeleteCheckTimer){clearInterval(scheduledDeleteCheckTimer);scheduledDeleteCheckTimer=null;}
   editorUndoStack=[];editorRedoStack=[];
   if(editorModal.classList.contains("open"))closeEditor({save:false});
   appRoot.classList.add("hidden");authScreen.classList.remove("hidden");appLoader.classList.add("hidden");
   userMenu.classList.add("hidden");notesLoading.classList.add("hidden");
   notesGrid.innerHTML="";emptyState.classList.add("hidden");searchEmpty.classList.add("hidden");activeFilter.classList.add("hidden");
+  if(reminderBanner)reminderBanner.classList.add("hidden");
+  updateNotifBadge();
   authError.textContent="";googleSigninBtn.disabled=false;
   googleSigninBtn.innerHTML='<i class="fa-brands fa-google"></i><span>Continue with Google</span>';
   signInInProgress=false;
@@ -840,7 +871,7 @@ async function submitPasswordPrompt(){
 }
 
 function noteFingerprint(n){
-  return [n.title||"",stripHTML(n.body||"").slice(0,400),n.color||"default",n.pinned?"1":"0",(n.labels||[]).join(","),(n.collaborators||[]).length,n.locked?"1":"0",n.publicShare?"1":"0",n.removed?"1":"0",n.deleted?"1":"0"].join("|");
+  return [n.title||"",stripHTML(n.body||"").slice(0,400),n.color||"default",n.pinned?"1":"0",(n.labels||[]).join(","),(n.collaborators||[]).length,n.locked?"1":"0",n.publicShare?"1":"0",n.removed?"1":"0",n.deleted?"1":"0",n.scheduledDeleteAt?`sd${n.scheduledDeleteAt}`:""].join("|");
 }
 function updateDrawerCounts(){
   const removedCount=notes.filter(n=>n.removed&&!n.deleted).length;
@@ -850,7 +881,6 @@ function updateDrawerCounts(){
   if(recycleCount>0){drawerRecycleBadge.textContent=recycleCount;drawerRecycleBadge.classList.remove("hidden");}
   else{drawerRecycleBadge.classList.add("hidden");}
 }
-/* FIX: preview text size — <p> changed to <div> */
 function renderPreviewHTML(note){
   const safe=sanitizeHTML(note.body||"");
   const temp=document.createElement("div");temp.innerHTML=safe;
@@ -916,6 +946,8 @@ function updateNoteCardInPlace(card,note){
   if(card.dataset.fp===fp){
     const timeEl=card.querySelector(".note-time");
     if(timeEl){const t=timeAgo(note.updatedAt||note.clientUpdatedAt);if(timeEl.textContent!==t)timeEl.textContent=t;}
+    const sb=card.querySelector(".note-schedule-badge");
+    if(sb&&note.scheduledDeleteAt){sb.innerHTML=`<i class="fa-solid fa-clock"></i> Deletes ${timeUntil(note.scheduledDeleteAt)}`;}
     return;
   }
   card.replaceWith(createNoteCard(note));
@@ -935,6 +967,7 @@ function createNoteCard(note){
   const isPublic=Boolean(note.publicShare);
   let bodyHTML=renderPreviewHTML(note);
   if(!bodyHTML&&isLocked)bodyHTML=`<div class="note-preview note-preview-blur">•••••••</div>`;
+  const scheduleBadge=note.scheduledDeleteAt?`<div class="note-schedule-badge"><i class="fa-solid fa-clock"></i> Deletes ${timeUntil(note.scheduledDeleteAt)}</div>`:"";
   card.innerHTML=`
     <div class="note-card-top">
       ${isLocked?'<i class="fa-solid fa-lock note-lock-icon" title="Locked"></i>':""}
@@ -943,6 +976,7 @@ function createNoteCard(note){
       ${note.pinned?'<i class="fa-solid fa-thumbtack note-pin" title="Pinned"></i>':""}
     </div>
     ${bodyHTML}
+    ${scheduleBadge}
     ${labels?`<div class="note-labels">${labels}</div>`:""}
     <div class="note-card-bottom">
       <div class="note-byline">
@@ -983,6 +1017,7 @@ async function saveComposer(){
       owner:currentUser.uid,ownerName:currentUser.displayName||"User",ownerPhoto:currentUser.photoURL||"",
       collaborators:[],visibleTo:[currentUser.uid],fontOwner:currentUser.uid,
       locked:false,deleted:false,removed:false,publicShare:false,shareId:null,
+      scheduledDeleteAt:null,scheduleDeleteNotifiedAt:null,
       updatedBy:currentUser.uid,updatedByName:currentUser.displayName||"User",updatedByPhoto:currentUser.photoURL||"",
       createdAt:serverTimestamp(),updatedAt:serverTimestamp(),
       clientCreatedAt:Date.now(),clientUpdatedAt:Date.now()
@@ -1222,7 +1257,7 @@ async function deleteNoteById(noteId){
   const note=notes.find(n=>n.id===noteId);if(!note)return;
   if(note.owner!==currentUser?.uid){toast("Only the creator can delete this note.","error");return;}
   try{
-    await updateDoc(doc(db,"notes",noteId),{deleted:true,deletedAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:currentUser.uid,updatedByName:currentUser.displayName||"User",updatedByPhoto:currentUser.photoURL||"",clientUpdatedAt:Date.now()});
+    await updateDoc(doc(db,"notes",noteId),{deleted:true,deletedAt:serverTimestamp(),updatedAt:serverTimestamp(),scheduledDeleteAt:null,scheduleDeleteNotifiedAt:null,updatedBy:currentUser.uid,updatedByName:currentUser.displayName||"User",updatedByPhoto:currentUser.photoURL||"",clientUpdatedAt:Date.now()});
     if(activeNoteId===noteId)closeEditor({save:false});
     showUndoToast(noteId,"Note deleted");
   }catch(e){toast("Could not delete note.","error");}
@@ -1295,7 +1330,6 @@ async function toggleLockNote(noteId){
   }catch(e){toast("Could not update lock.","error");}
 }
 
-/* Public share */
 async function togglePublicShare(noteId){
   const note=notes.find(n=>n.id===noteId);if(!note||!currentUser)return;
   if(note.owner!==currentUser.uid){toast("Only the owner can manage public sharing.","error");return;}
@@ -1477,12 +1511,14 @@ function openNoteMenu(noteId,anchorEl){
   const isOwner=note.owner===currentUser?.uid;
   const isLocked=Boolean(note.locked);
   const isPublic=Boolean(note.publicShare);
+  const hasSchedule=Boolean(note.scheduledDeleteAt);
   noteContextMenu.innerHTML=`
     <div class="context-colors"></div>
     <button class="context-item" data-action="label"><i class="fa-solid fa-tag"></i> Add label</button>
     <button class="context-item" data-action="collab"><i class="fa-solid fa-users"></i> Collaborators</button>
     <button class="context-item" data-action="copy"><i class="fa-regular fa-copy"></i> Make a copy</button>
     <button class="context-item" data-action="subtitle"><i class="fa-solid fa-align-left"></i> View as subtitle</button>
+    ${isOwner?`<button class="context-item ${hasSchedule?"active":""}" data-action="schedule-delete"><i class="fa-solid fa-clock"></i> ${hasSchedule?"Reschedule delete":"Schedule delete"}</button>`:""}
     ${isOwner?`<button class="context-item ${isPublic?"active":""}" data-action="public"><i class="fa-solid fa-share-nodes"></i> ${isPublic?"Public share (on)":"Public share"}</button>`:""}
     ${isOwner&&isPublic?`<button class="context-item" data-action="copylink"><i class="fa-solid fa-link"></i> Copy share link</button>`:""}
     ${isOwner?`<button class="context-item ${isLocked?"active":""}" data-action="lock"><i class="fa-solid ${isLocked?"fa-lock":"fa-unlock"}"></i> ${isLocked?"Unlock note":"Lock as private"}</button>`:""}
@@ -1505,6 +1541,7 @@ function openNoteMenu(noteId,anchorEl){
       else if(action==="collab")openCollabModal(noteId);
       else if(action==="copy")makeCopyOfNote(noteId);
       else if(action==="subtitle")openSubtitleModal(noteId);
+      else if(action==="schedule-delete")openScheduleDeleteModal(noteId);
       else if(action==="public")togglePublicShare(noteId);
       else if(action==="copylink")openShareModalForNote(noteId);
       else if(action==="lock")toggleLockNote(noteId);
@@ -1529,6 +1566,7 @@ async function makeCopyOfNote(noteId){
       labels:note.labels||[],owner:currentUser.uid,ownerName:currentUser.displayName||"User",
       ownerPhoto:currentUser.photoURL||"",collaborators:[],visibleTo:[currentUser.uid],
       fontOwner:currentUser.uid,locked:false,deleted:false,removed:false,publicShare:false,shareId:null,
+      scheduledDeleteAt:null,scheduleDeleteNotifiedAt:null,
       updatedBy:currentUser.uid,updatedByName:currentUser.displayName||"User",updatedByPhoto:currentUser.photoURL||"",
       createdAt:serverTimestamp(),updatedAt:serverTimestamp(),clientCreatedAt:Date.now(),clientUpdatedAt:Date.now()
     });
@@ -1696,10 +1734,11 @@ function renderCollabList(){
   }
   collabList.innerHTML=users.map(u=>{
     const checked=collabs.has(u.uid);const isOnline=active.has(u.uid);
-    return`<div class="collab-row ${checked?"checked":""} ${!isOwner?"readonly":""}" data-uid="${escapeHTML(u.uid)}">
+    const blocked=u.collabPolicy==="noone";
+    return`<div class="collab-row ${checked?"checked":""} ${!isOwner?"readonly":""}" data-uid="${escapeHTML(u.uid)}" style="${blocked&&!checked?"opacity:.5":""}">
       ${avatarHTML(u.photoURL,u.displayName,"sm")}
       <div class="collab-info">
-        <strong>${escapeHTML(u.displayName||"User")}</strong>
+        <strong>${escapeHTML(u.displayName||"User")}${blocked?' <small style="color:var(--danger);font-size:9.5px">(No invites)</small>':""}</strong>
         <small>${escapeHTML(u.email||"")}</small>
       </div>
       ${isOnline?'<span class="collab-online-dot" title="Active on a shared note"></span>':""}
@@ -1727,6 +1766,10 @@ async function toggleCollaborator(noteId,uid){
   const nextCollabs=Array.from(collabs);const nextVisible=[note.owner,...nextCollabs];
   try{
     await updateDoc(doc(db,"notes",noteId),{collaborators:nextCollabs,visibleTo:nextVisible,updatedAt:serverTimestamp(),updatedBy:currentUser.uid,updatedByName:currentUser.displayName||"User",updatedByPhoto:currentUser.photoURL||"",clientUpdatedAt:Date.now()});
+    if(adding&&uid!==currentUser.uid){
+      await createNotification(uid,"collab-add","New collaboration",
+        `${currentUser.displayName||"Someone"} added you as a collaborator on "${note.title||"Untitled note"}".`,noteId);
+    }
     renderCollabList();toast(adding?"Collaborator added.":"Collaborator removed.","success");
   }catch(e){toast("Could not update collaborators.","error");}
 }
@@ -1750,6 +1793,285 @@ async function leaveNote(){
   }
 }
 
+/* ═══ NEW: Notifications ═══ */
+function subscribeToNotifications(){
+  if(unsubscribeNotifications){unsubscribeNotifications();unsubscribeNotifications=null;}
+  if(!currentUser)return;
+  const q=query(
+    collection(db,"notifications"),
+    where("to","==",currentUser.uid),
+    limit(100)
+  );
+  unsubscribeNotifications=onSnapshot(q,snap=>{
+    notifications=snap.docs.map(d=>({id:d.id,...d.data()}));
+    notifications.sort((a,b)=>(Number(b.clientCreatedAt)||0)-(Number(a.clientCreatedAt)||0));
+    updateNotifBadge();
+    if(notificationsModal.classList.contains("open"))renderNotifications();
+  },err=>console.warn("Notifications:",err));
+}
+function updateNotifBadge(){
+  if(!notifBadge)return;
+  const unread=notifications.filter(n=>!n.read).length;
+  if(unread>0){
+    notifBadge.textContent=unread>9?"9+":String(unread);
+    notifBadge.classList.remove("hidden");
+  }else{
+    notifBadge.classList.add("hidden");
+  }
+}
+async function createNotification(toUid,type,title,body,noteId){
+  if(!currentUser||!toUid)return;
+  try{
+    await addDoc(collection(db,"notifications"),{
+      to:toUid,
+      from:currentUser.uid,
+      type,
+      title,
+      body,
+      noteId:noteId||null,
+      read:false,
+      createdAt:serverTimestamp(),
+      clientCreatedAt:Date.now()
+    });
+  }catch(e){console.warn("createNotification:",e);}
+}
+function openNotificationsModal(){
+  notificationsModal.classList.add("open");
+  notificationsModal.setAttribute("aria-hidden","false");
+  renderNotifications();
+}
+function closeNotificationsModal(){
+  notificationsModal.classList.remove("open");
+  notificationsModal.setAttribute("aria-hidden","true");
+}
+function renderNotifications(){
+  if(!notifications.length){
+    notifListEl.innerHTML='<div class="recycle-empty"><i class="fa-solid fa-bell-slash" style="font-size:28px;opacity:.4;display:block;margin-bottom:10px"></i>No notifications.</div>';
+    return;
+  }
+  const iconMap={
+    "collab-add":"fa-user-plus",
+    "schedule-delete-reminder":"fa-clock",
+    "schedule-delete-done":"fa-trash-can"
+  };
+  notifListEl.innerHTML=notifications.map(n=>`
+    <div class="notif-item ${n.read?"":"unread"}" data-id="${escapeHTML(n.id)}">
+      <div class="notif-icon"><i class="fa-solid ${iconMap[n.type]||"fa-bell"}"></i></div>
+      <div class="notif-body">
+        <p class="notif-title">${escapeHTML(n.title||"Notification")}</p>
+        <p class="notif-text">${escapeHTML(n.body||"")}</p>
+        <div class="notif-time">${escapeHTML(timeAgo(n.clientCreatedAt||n.createdAt))}</div>
+      </div>
+      <button class="notif-del" data-del-id="${escapeHTML(n.id)}" title="Delete"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  `).join("");
+  notifListEl.querySelectorAll(".notif-item").forEach(item=>{
+    item.addEventListener("click",(e)=>{
+      if(e.target.closest("[data-del-id]"))return;
+      const id=item.dataset.id;
+      markNotificationRead(id);
+      const n=notifications.find(x=>x.id===id);
+      if(n&&n.noteId){
+        const exists=notes.find(x=>x.id===n.noteId);
+        if(exists&&!exists.deleted){
+          closeNotificationsModal();
+          openEditor(n.noteId);
+        }
+      }
+    });
+  });
+  notifListEl.querySelectorAll("[data-del-id]").forEach(btn=>{
+    btn.addEventListener("click",async(e)=>{
+      e.stopPropagation();
+      try{await deleteDoc(doc(db,"notifications",btn.dataset.delId));}catch{}
+    });
+  });
+}
+async function markNotificationRead(id){
+  try{await updateDoc(doc(db,"notifications",id),{read:true});}catch{}
+}
+async function markAllNotificationsRead(){
+  const unread=notifications.filter(n=>!n.read);
+  for(const n of unread){try{await updateDoc(doc(db,"notifications",n.id),{read:true});}catch{}}
+}
+async function clearAllNotifications(){
+  if(!confirm("Clear all notifications?"))return;
+  for(const n of notifications){try{await deleteDoc(doc(db,"notifications",n.id));}catch{}}
+}
+
+/* ═══ NEW: Reminders (single + weekly) ═══ */
+function openReminderModal(){
+  if(!currentUser)return;
+  remindSingleInput.value=currentReminder||"";
+  renderWeeklyInputs();
+  reminderModal.classList.add("open");
+  reminderModal.setAttribute("aria-hidden","false");
+}
+function closeReminderModal(){
+  reminderModal.classList.remove("open");
+  reminderModal.setAttribute("aria-hidden","true");
+}
+function renderWeeklyInputs(){
+  weeklyListEl.innerHTML=DAY_ORDER.map(day=>`
+    <div class="weekly-row">
+      <span class="weekly-day">${DAY_LABELS[day]}</span>
+      <input type="text" data-day="${day}" placeholder="Reminder for ${DAY_LABELS[day]}" maxlength="200" value="${escapeHTML(weeklyReminders[day]||"")}" />
+    </div>
+  `).join("");
+}
+async function saveSingleReminder(){
+  if(!currentUser)return;
+  const val=remindSingleInput.value.trim();
+  try{
+    await updateDoc(doc(db,"users",currentUser.uid),{remindMeNote:val});
+    currentReminder=val;
+    renderReminderBanner();
+    toast("Reminder saved.","success");
+  }catch(e){toast("Could not save.","error");}
+}
+async function clearSingleReminder(){
+  if(!currentUser)return;
+  try{
+    await updateDoc(doc(db,"users",currentUser.uid),{remindMeNote:""});
+    currentReminder="";remindSingleInput.value="";
+    renderReminderBanner();
+    toast("Reminder cleared.","success");
+  }catch(e){toast("Could not clear.","error");}
+}
+async function saveWeeklyReminders(){
+  if(!currentUser)return;
+  const newVal={...weeklyReminders};
+  weeklyListEl.querySelectorAll("input[data-day]").forEach(inp=>{
+    newVal[inp.dataset.day]=inp.value.trim();
+  });
+  try{
+    await updateDoc(doc(db,"users",currentUser.uid),{weeklyReminders:newVal});
+    weeklyReminders=newVal;
+    renderReminderBanner();
+    toast("Weekly reminders saved.","success");
+  }catch(e){toast("Could not save.","error");}
+}
+function renderReminderBanner(){
+  if(!reminderBanner||!reminderMarquee)return;
+  const todayKey=DAY_KEYS[new Date().getDay()];
+  const parts=[];
+  if(currentReminder)parts.push(currentReminder);
+  if(weeklyReminders[todayKey])parts.push(weeklyReminders[todayKey]);
+  if(parts.length===0){
+    reminderBanner.classList.add("hidden");
+    reminderMarquee.innerHTML="";
+    return;
+  }
+  reminderBanner.classList.remove("hidden");
+  reminderMarquee.innerHTML=parts.map(p=>`<span class="reminder-item">${escapeHTML(p)}</span>`).join("");
+  reminderMarquee.style.animation="none";
+  void reminderMarquee.offsetHeight;
+  reminderMarquee.style.animation="";
+}
+
+/* ═══ NEW: Schedule Delete ═══ */
+function openScheduleDeleteModal(noteId){
+  const note=notes.find(n=>n.id===noteId);if(!note)return;
+  if(note.owner!==currentUser?.uid){toast("Only the owner can schedule delete.","error");return;}
+  scheduleDeleteNoteId=noteId;
+  scheduleDeleteError.textContent="";
+  const pad=n=>String(n).padStart(2,"0");
+  let targetMs;
+  if(note.scheduledDeleteAt&&Number(note.scheduledDeleteAt)>Date.now()){
+    targetMs=Number(note.scheduledDeleteAt);
+    scheduleDeleteCancelBtn.classList.remove("hidden");
+    scheduleDeleteConfirmBtn.textContent="Update";
+  }else{
+    targetMs=Date.now()+60*60*1000;
+    scheduleDeleteCancelBtn.classList.add("hidden");
+    scheduleDeleteConfirmBtn.textContent="Schedule";
+  }
+  const d=new Date(targetMs);
+  scheduleDeleteInput.value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  scheduleDeleteModal.classList.add("open");
+  scheduleDeleteModal.setAttribute("aria-hidden","false");
+}
+function closeScheduleDeleteModal(){
+  scheduleDeleteModal.classList.remove("open");
+  scheduleDeleteModal.setAttribute("aria-hidden","true");
+  scheduleDeleteNoteId=null;
+}
+async function confirmScheduleDelete(){
+  if(!scheduleDeleteNoteId||!currentUser)return;
+  const val=scheduleDeleteInput.value;
+  scheduleDeleteError.textContent="";
+  if(!val){scheduleDeleteError.textContent="Please pick a date and time.";return;}
+  const ms=new Date(val).getTime();
+  if(!ms||ms<Date.now()+60*1000){scheduleDeleteError.textContent="Time must be at least 1 minute in the future.";return;}
+  try{
+    await updateDoc(doc(db,"notes",scheduleDeleteNoteId),{
+      scheduledDeleteAt:ms,
+      scheduleDeleteNotifiedAt:null,
+      updatedAt:serverTimestamp(),
+      updatedBy:currentUser.uid,
+      updatedByName:currentUser.displayName||"User",
+      updatedByPhoto:currentUser.photoURL||"",
+      clientUpdatedAt:Date.now()
+    });
+    toast("Note scheduled for deletion.","success");
+    closeScheduleDeleteModal();
+  }catch(e){scheduleDeleteError.textContent="Could not schedule.";}
+}
+async function cancelScheduleDelete(noteId){
+  if(!noteId||!currentUser)return;
+  if(!confirm("Cancel scheduled delete?"))return;
+  try{
+    await updateDoc(doc(db,"notes",noteId),{
+      scheduledDeleteAt:null,
+      scheduleDeleteNotifiedAt:null,
+      updatedAt:serverTimestamp(),
+      updatedBy:currentUser.uid,
+      updatedByName:currentUser.displayName||"User",
+      updatedByPhoto:currentUser.photoURL||"",
+      clientUpdatedAt:Date.now()
+    });
+    toast("Scheduled delete cancelled.","success");
+    closeScheduleDeleteModal();
+  }catch(e){toast("Could not cancel.","error");}
+}
+async function checkScheduledDeletes(){
+  if(!currentUser||!notes.length)return;
+  const now=Date.now();
+  for(const note of notes){
+    if(note.deleted||note.removed)continue;
+    if(note.owner!==currentUser.uid)continue;
+    const at=Number(note.scheduledDeleteAt)||0;
+    if(!at)continue;
+    if(at<=now){
+      if(note.shareId){try{await deleteDoc(doc(db,"publicShares",note.shareId));}catch{}}
+      try{
+        await updateDoc(doc(db,"notes",note.id),{
+          deleted:true,
+          deletedAt:serverTimestamp(),
+          scheduledDeleteAt:null,
+          scheduleDeleteNotifiedAt:null,
+          updatedAt:serverTimestamp(),
+          updatedBy:currentUser.uid,
+          updatedByName:currentUser.displayName||"User",
+          updatedByPhoto:currentUser.photoURL||"",
+          clientUpdatedAt:now
+        });
+        await createNotification(currentUser.uid,"schedule-delete-done","Note deleted",
+          `"${note.title||"Untitled note"}" was deleted as scheduled.`,note.id);
+        if(activeNoteId===note.id)closeEditor({save:false});
+        toast(`Scheduled delete: "${note.title||"Untitled"}" removed.`,"info");
+      }catch(e){console.warn(e);}
+    }else if((at-now)<=60*60*1000&&!note.scheduleDeleteNotifiedAt){
+      try{
+        await updateDoc(doc(db,"notes",note.id),{scheduleDeleteNotifiedAt:now});
+        const mins=Math.ceil((at-now)/60000);
+        await createNotification(currentUser.uid,"schedule-delete-reminder","Upcoming delete",
+          `"${note.title||"Untitled note"}" will be deleted in about ${mins} minute${mins===1?"":"s"}.`,note.id);
+      }catch(e){console.warn(e);}
+    }
+  }
+}
+
 /* ═══ Subtitle view ═══ */
 function extractNotePlainText(note){
   const safe=sanitizeHTML(note.body||"");
@@ -1761,7 +2083,7 @@ function extractNotePlainText(note){
   });
   document.body.appendChild(holder);
   let text="";
-  try{ text=holder.innerText||""; }catch(e){ text=holder.textContent||""; }
+  try{text=holder.innerText||"";}catch(e){text=holder.textContent||"";}
   holder.remove();
   return text.replace(/\u00a0/g," ").replace(/\r\n/g,"\n").replace(/\r/g,"\n");
 }
@@ -1773,27 +2095,18 @@ function openSubtitleModal(noteId){
 }
 function closeSubtitleModal(){
   subtitleModal.classList.remove("open");subtitleModal.setAttribute("aria-hidden","true");
-  subtitleNoteId=null;
-  subtitleBody.innerHTML="";
+  subtitleNoteId=null;subtitleBody.innerHTML="";
 }
 async function copySubtitleWord(el){
   const word=(el.dataset.word||el.textContent||"").trim();
   if(!word)return;
   try{
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      await navigator.clipboard.writeText(word);
-    }else{
-      const ta=document.createElement("textarea");
-      ta.value=word;ta.style.position="fixed";ta.style.opacity="0";
-      document.body.appendChild(ta);ta.select();
-      document.execCommand("copy");ta.remove();
-    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(word);}
+    else{const ta=document.createElement("textarea");ta.value=word;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();}
     el.classList.add("copied");
     setTimeout(()=>el.classList.remove("copied"),700);
     toast(`Copied: "${word}"`,"success");
-  }catch(err){
-    toast("Could not copy.","error");
-  }
+  }catch{toast("Could not copy.","error");}
 }
 function renderSubtitleView(){
   const note=notes.find(n=>n.id===subtitleNoteId);
@@ -1806,18 +2119,13 @@ function renderSubtitleView(){
     return;
   }
   const lines=[];
-  for(let i=0;i<words.length;i+=wordsPerLine){
-    lines.push(words.slice(i,i+wordsPerLine));
-  }
+  for(let i=0;i<words.length;i+=wordsPerLine){lines.push(words.slice(i,i+wordsPerLine));}
   subtitleBody.innerHTML=lines.map((lineWords,idx)=>{
     const lineHtml=lineWords.map(w=>`<span class="subtitle-word" data-word="${escapeHTML(w)}">${escapeHTML(w)}</span>`).join(" ");
     return `<div class="subtitle-line"><span class="subtitle-line-num">${idx+1}</span><span>${lineHtml}</span></div>`;
   }).join("");
   subtitleBody.querySelectorAll(".subtitle-word").forEach(el=>{
-    el.addEventListener("dblclick",(e)=>{
-      e.preventDefault();e.stopPropagation();
-      copySubtitleWord(el);
-    });
+    el.addEventListener("dblclick",(e)=>{e.preventDefault();e.stopPropagation();copySubtitleWord(el);});
     el.addEventListener("touchstart",(e)=>{
       const t=e.touches[0];
       el._touchStart={x:t.clientX,y:t.clientY,time:Date.now()};
@@ -1834,11 +2142,8 @@ function renderSubtitleView(){
       const now=Date.now();
       if(now-(el._lastTap||0)<350){
         e.preventDefault();e.stopPropagation();
-        copySubtitleWord(el);
-        el._lastTap=0;
-      }else{
-        el._lastTap=now;
-      }
+        copySubtitleWord(el);el._lastTap=0;
+      }else{el._lastTap=now;}
     });
   });
 }
@@ -1888,6 +2193,7 @@ shareCopyBtn.addEventListener("click",async()=>{
 drawerBtn.addEventListener("click",openDrawer);
 drawerCloseBtn.addEventListener("click",closeDrawer);
 drawerOverlay.addEventListener("click",closeDrawer);
+drawerRemindersBtn.addEventListener("click",()=>{closeDrawer();openReminderModal();});
 drawerRemovedBtn.addEventListener("click",()=>{closeDrawer();openRemovedModal();});
 drawerRecycleBtn.addEventListener("click",()=>{closeDrawer();openRecycleModal();});
 drawerProtectedBtn.addEventListener("click",()=>{closeDrawer();specialFilter="protected";activeLabelFilter=null;renderNotes();window.scrollTo({top:0,behavior:"smooth"});});
@@ -1907,6 +2213,27 @@ passwordCancelBtn.addEventListener("click",()=>closePasswordModal(false));
 passwordCloseBtn.addEventListener("click",()=>closePasswordModal(false));
 passwordInput.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submitPasswordPrompt();}});
 passwordModal.addEventListener("click",e=>{if(e.target===passwordModal)closePasswordModal(false);});
+
+/* NEW: Reminder listeners */
+reminderCloseBtn.addEventListener("click",closeReminderModal);
+reminderModal.addEventListener("click",e=>{if(e.target===reminderModal)closeReminderModal();});
+remindSingleSaveBtn.addEventListener("click",saveSingleReminder);
+remindSingleClearBtn.addEventListener("click",clearSingleReminder);
+weeklySaveBtn.addEventListener("click",saveWeeklyReminders);
+
+/* NEW: Notifications listeners */
+notificationsBtn.addEventListener("click",openNotificationsModal);
+notificationsCloseBtn.addEventListener("click",closeNotificationsModal);
+notificationsModal.addEventListener("click",e=>{if(e.target===notificationsModal)closeNotificationsModal();});
+notifMarkAllReadBtn.addEventListener("click",markAllNotificationsRead);
+notifClearAllBtn.addEventListener("click",clearAllNotifications);
+
+/* NEW: Schedule delete listeners */
+scheduleDeleteCloseBtn.addEventListener("click",closeScheduleDeleteModal);
+scheduleDeleteCloseFooter.addEventListener("click",closeScheduleDeleteModal);
+scheduleDeleteModal.addEventListener("click",e=>{if(e.target===scheduleDeleteModal)closeScheduleDeleteModal();});
+scheduleDeleteConfirmBtn.addEventListener("click",confirmScheduleDelete);
+scheduleDeleteCancelBtn.addEventListener("click",()=>{if(scheduleDeleteNoteId)cancelScheduleDelete(scheduleDeleteNoteId);});
 
 userMenuBtn.addEventListener("click",e=>{e.stopPropagation();userMenu.classList.toggle("hidden");});
 
@@ -2018,43 +2345,24 @@ editorHideBtn.addEventListener("click",()=>{
   wrapSelectionAsPassword();
 });
 
-/* FIX: copy uses innerText so newlines + spaces are preserved on phone */
 editorCopyAllBtn.addEventListener("click",async()=>{
   const title=(editorTitle.value||"").trim();
-
   const holder=document.createElement("div");
   holder.style.cssText="position:fixed;top:0;left:-9999px;opacity:0;pointer-events:none;";
   const clone=editorBody.cloneNode(true);
-  clone.removeAttribute("id");
-  clone.removeAttribute("contenteditable");
-  clone.querySelectorAll(".pwd-mask").forEach(m=>{
-    m.replaceWith(document.createTextNode(decodePwd(m.dataset.pwd||"")));
-  });
+  clone.removeAttribute("id");clone.removeAttribute("contenteditable");
+  clone.querySelectorAll(".pwd-mask").forEach(m=>{m.replaceWith(document.createTextNode(decodePwd(m.dataset.pwd||"")));});
   holder.appendChild(clone);
   document.body.appendChild(holder);
-
   let body="";
-  try{ body=holder.innerText||""; }catch(e){ body=holder.textContent||""; }
+  try{body=holder.innerText||"";}catch(e){body=holder.textContent||"";}
   holder.remove();
-
   body=body.replace(/\u00a0/g," ").replace(/\r\n/g,"\n").replace(/\r/g,"\n").replace(/\n+$/,"");
-
   const text=title&&body?title+"\n\n"+body:(title||body);
   if(!text.trim()){toast("Nothing to copy.","info");return;}
-
   try{
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      await navigator.clipboard.writeText(text);
-    }else{
-      const ta=document.createElement("textarea");
-      ta.value=text;
-      ta.style.position="fixed";
-      ta.style.opacity="0";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);}
+    else{const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();}
     toast("Copied all text.","success");
   }catch(e){toast("Could not copy.","error");}
 });
@@ -2138,6 +2446,9 @@ document.addEventListener("keydown",e=>{
     if(!noteContextMenu.classList.contains("hidden")){closeNoteMenu();return;}
     if(shareModal.classList.contains("open")){closeShareModal();return;}
     if(subtitleModal.classList.contains("open")){closeSubtitleModal();return;}
+    if(scheduleDeleteModal.classList.contains("open")){closeScheduleDeleteModal();return;}
+    if(reminderModal.classList.contains("open")){closeReminderModal();return;}
+    if(notificationsModal.classList.contains("open")){closeNotificationsModal();return;}
     if(passwordModal.classList.contains("open")){closePasswordModal(false);return;}
     if(editorModal.classList.contains("open")){e.preventDefault();closeEditor();return;}
     if(!composerExpanded.classList.contains("hidden")){e.preventDefault();collapseComposer({reset:true});return;}
@@ -2154,6 +2465,7 @@ document.addEventListener("keydown",e=>{
 
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden&&activeNoteId&&editorDirty){clearTimeout(saveTimer);saveTimer=null;saveActiveNote();}
+  if(!document.hidden){renderReminderBanner();}
 });
 
 setInterval(()=>{
@@ -2162,9 +2474,9 @@ setInterval(()=>{
     const note=notes.find(n=>n.id===card.dataset.id);
     if(!note)return;
     const timeEl=card.querySelector(".note-time");
-    if(!timeEl)return;
-    const t=timeAgo(note.updatedAt||note.clientUpdatedAt);
-    if(timeEl.textContent!==t)timeEl.textContent=t;
+    if(timeEl){const t=timeAgo(note.updatedAt||note.clientUpdatedAt);if(timeEl.textContent!==t)timeEl.textContent=t;}
+    const sb=card.querySelector(".note-schedule-badge");
+    if(sb&&note.scheduledDeleteAt){sb.innerHTML=`<i class="fa-solid fa-clock"></i> Deletes ${timeUntil(note.scheduledDeleteAt)}`;}
   });
   updateCollabStatusBadge();
   updateDrawerCounts();
