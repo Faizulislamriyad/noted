@@ -203,10 +203,10 @@
     <div class="editor-scroll">
       <input class="editor-title" id="editor-title" type="text" placeholder="Title" maxlength="200" autocomplete="off" dir="auto" aria-label="Note title" />
       <div class="editor-body" id="editor-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note body" dir="auto" spellcheck="true"></div>
-      <div class="editor-color-row">
-        <span class="label">Color</span>
-        <div class="color-palette" id="editor-palette"></div>
-      </div>
+    </div>
+    <div class="editor-color-row">
+      <span class="label">Color</span>
+      <div class="color-palette" id="editor-palette"></div>
     </div>
     <div class="editor-footer">
       <div class="editor-meta" id="editor-meta"></div>
@@ -280,6 +280,16 @@
           <input type="file" id="font-file-input" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden />
           <button class="primary-btn" id="import-font-btn" type="button"><i class="fa-solid fa-upload"></i> Import Font</button>
           <button class="secondary-btn hidden" id="reset-font-btn" type="button"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <h3>Collaborator Invitations</h3>
+        <p>Choose who can add you as a collaborator on their notes.</p>
+        <div class="settings-input-col">
+          <select id="settings-collab-policy">
+            <option value="anyone">Anyone</option>
+            <option value="noone">No one</option>
+          </select>
         </div>
       </div>
     </div>
@@ -360,7 +370,7 @@
   </div>
 </div>
 
-<!-- ═══ NEW: Subtitle view modal ═══ -->
+<!-- Subtitle view modal -->
 <div class="modal-overlay" id="subtitle-modal" aria-hidden="true">
   <div class="modal-panel subtitle-panel" role="dialog" aria-modal="true">
     <div class="modal-header">

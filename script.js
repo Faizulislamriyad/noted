@@ -61,6 +61,7 @@ const importFontBtn=$("import-font-btn"),resetFontBtn=$("reset-font-btn");
 const passwordSetupForm=$("password-setup-form"),passwordSetInfo=$("password-set-info");
 const settingsPasswordInput=$("settings-password-input"),settingsPasswordConfirm=$("settings-password-confirm"),settingsPasswordAnswer=$("settings-password-answer");
 const setPasswordBtn=$("set-password-btn"),removePasswordBtn=$("remove-password-btn"),forgotPasswordBtn=$("forgot-password-btn"),passwordError=$("password-error");
+const settingsCollabPolicy=$("settings-collab-policy");
 const shortcutsModal=$("shortcuts-modal"),shortcutsCloseBtn=$("shortcuts-close-btn"),shortcutsList=$("shortcuts-list");
 const collabModal=$("collab-modal"),collabCloseBtn=$("collab-close-btn"),collabList=$("collab-list");
 const collabSub=$("collab-sub"),collabLeaveRow=$("collab-leave-row"),collabLeaveBtn=$("collab-leave-btn");
@@ -75,7 +76,6 @@ const passwordSubmitBtn=$("password-submit-btn"),passwordCancelBtn=$("password-c
 const shareModal=$("share-modal"),shareCloseBtn=$("share-close-btn"),shareLinkInput=$("share-link-input"),shareCopyBtn=$("share-copy-btn");
 const noteContextMenu=$("note-context-menu"),highlightPicker=$("highlight-picker");
 const undoToast=$("undo-toast"),undoBtn=$("undo-btn"),undoProgress=$("undo-progress"),undoToastText=$("undo-toast-text");
-/* subtitle view (new) */
 const subtitleModal=$("subtitle-modal"),subtitleCloseBtn=$("subtitle-close-btn");
 const subtitleBody=$("subtitle-body"),subtitleWordsSelect=$("subtitle-words-per-line");
 
@@ -100,6 +100,8 @@ let activeLabelFilter=null,specialFilter=null;
 let unlockedNoteIds=new Set();
 let userPasswordHash=null,userSecurityAnswerHash=null;
 let passwordResolve=null;
+let userLabels=[];
+let userCollabPolicy="anyone";
 let undoTimeout=null,pendingUndoAction=null;
 let passwordCheckTimer=null,composerPasswordTimer=null;
 let passwordPromptShownFor=new Set(),composerPasswordPrompted=false;
@@ -539,10 +541,21 @@ async function loadUserPasswordHash(){
   if(!currentUser)return;
   try{
     const snap=await getDoc(doc(db,"users",currentUser.uid));
-    if(snap.exists()){const data=snap.data();userPasswordHash=data.passwordHash||null;userSecurityAnswerHash=data.securityAnswerHash||null;}
-    else{userPasswordHash=null;userSecurityAnswerHash=null;}
-  }catch(e){userPasswordHash=null;userSecurityAnswerHash=null;}
+    if(snap.exists()){
+      const data=snap.data();
+      userPasswordHash=data.passwordHash||null;
+      userSecurityAnswerHash=data.securityAnswerHash||null;
+      userLabels=Array.isArray(data.labels)?data.labels.filter(l=>typeof l==="string"&&l.length>0):[];
+      userCollabPolicy=data.collabPolicy==="noone"?"noone":"anyone";
+    }else{
+      userPasswordHash=null;userSecurityAnswerHash=null;userLabels=[];userCollabPolicy="anyone";
+    }
+  }catch(e){
+    userPasswordHash=null;userSecurityAnswerHash=null;userLabels=[];userCollabPolicy="anyone";
+  }
   updatePasswordUI();
+  updateCollabPolicyUI();
+  renderDrawerLabels();
 }
 
 function subscribeToUsers(){
@@ -617,6 +630,7 @@ function showAuthScreen(){
   clearTimeout(decoratorTimer);decoratorTimer=null;
   activeLabelFilter=null;specialFilter=null;unlockedNoteIds.clear();
   userPasswordHash=null;userSecurityAnswerHash=null;editorDirty=false;
+  userLabels=[];userCollabPolicy="anyone";
   editorUndoStack=[];editorRedoStack=[];
   if(editorModal.classList.contains("open"))closeEditor({save:false});
   appRoot.classList.add("hidden");authScreen.classList.remove("hidden");appLoader.classList.add("hidden");
@@ -739,6 +753,20 @@ async function resetFont(){
   }catch(e){toast("Could not reset font.","error");}
 }
 
+function updateCollabPolicyUI(){
+  if(!currentUser)return;
+  if(settingsCollabPolicy)settingsCollabPolicy.value=userCollabPolicy||"anyone";
+}
+async function handleCollabPolicyChange(){
+  if(!currentUser)return;
+  const next=settingsCollabPolicy.value==="noone"?"noone":"anyone";
+  try{
+    await updateDoc(doc(db,"users",currentUser.uid),{collabPolicy:next});
+    userCollabPolicy=next;
+    toast(next==="noone"?"No one can add you as collaborator.":"Anyone can add you as collaborator.","success");
+  }catch(e){toast("Could not save setting.","error");}
+}
+
 function updatePasswordUI(){
   if(!currentUser)return;
   const isSet=!!userPasswordHash;
@@ -822,6 +850,7 @@ function updateDrawerCounts(){
   if(recycleCount>0){drawerRecycleBadge.textContent=recycleCount;drawerRecycleBadge.classList.remove("hidden");}
   else{drawerRecycleBadge.classList.add("hidden");}
 }
+/* FIX: preview text size — <p> changed to <div> */
 function renderPreviewHTML(note){
   const safe=sanitizeHTML(note.body||"");
   const temp=document.createElement("div");temp.innerHTML=safe;
@@ -831,7 +860,7 @@ function renderPreviewHTML(note){
   let html=temp.innerHTML;
   if(html.length>400)html=html.slice(0,400)+"…";
   const isLocked=Boolean(note.locked);
-  return `<p class="note-preview ${isLocked?"note-preview-blur":""}" dir="auto">${html}</p>`;
+  return `<div class="note-preview ${isLocked?"note-preview-blur":""}" dir="auto">${html}</div>`;
 }
 function renderNotes(){
   if(!hasLoadedNotes)return;
@@ -905,7 +934,7 @@ function createNoteCard(note){
   const isLocked=Boolean(note.locked);
   const isPublic=Boolean(note.publicShare);
   let bodyHTML=renderPreviewHTML(note);
-  if(!bodyHTML&&isLocked)bodyHTML=`<p class="note-preview note-preview-blur">•••••••</p>`;
+  if(!bodyHTML&&isLocked)bodyHTML=`<div class="note-preview note-preview-blur">•••••••</div>`;
   card.innerHTML=`
     <div class="note-card-top">
       ${isLocked?'<i class="fa-solid fa-lock note-lock-icon" title="Locked"></i>':""}
@@ -1523,8 +1552,7 @@ function renderLabelList(){
 }
 function renderLabelSuggestions(){
   const note=notes.find(n=>n.id===labelNoteId);const currentLabels=new Set(note?.labels||[]);
-  const all=collectAllLabels();
-  const suggestions=Array.from(all.keys()).filter(l=>!currentLabels.has(l));
+  const suggestions=userLabels.filter(l=>!currentLabels.has(l)).sort((a,b)=>a.localeCompare(b));
   if(!suggestions.length){labelSuggestionsWrap.classList.add("hidden");return;}
   labelSuggestionsWrap.classList.remove("hidden");
   labelSuggestions.innerHTML=suggestions.slice(0,20).map(l=>`<button class="label-suggestion" type="button" data-suggest="${escapeHTML(l)}">${escapeHTML(l)}</button>`).join("");
@@ -1539,6 +1567,10 @@ async function addLabelToNote(noteId,label){
   const next=[...current,clean];
   try{
     await updateDoc(doc(db,"notes",noteId),{labels:next,updatedAt:serverTimestamp(),updatedBy:currentUser.uid,updatedByName:currentUser.displayName||"User",updatedByPhoto:currentUser.photoURL||"",clientUpdatedAt:Date.now()});
+    if(!userLabels.includes(clean)){
+      userLabels=[...userLabels,clean];
+      try{await updateDoc(doc(db,"users",currentUser.uid),{labels:userLabels});}catch(e){}
+    }
     renderLabelList();renderLabelSuggestions();renderDrawerLabels();
   }catch(e){toast("Could not add label.","error");}
 }
@@ -1551,12 +1583,43 @@ async function removeLabelFromNote(noteId,label){
   }catch(e){toast("Could not remove label.","error");}
 }
 function renderDrawerLabels(){
-  const map=collectAllLabels();
-  if(!map.size){drawerLabels.innerHTML='<div class="drawer-empty">No labels yet.</div>';return;}
-  drawerLabels.innerHTML=Array.from(map.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(([label,count])=>
-    `<button class="drawer-label-chip" type="button" data-label="${escapeHTML(label)}"><i class="fa-solid fa-tag"></i> ${escapeHTML(label)}<span class="label-count">${count}</span></button>`
-  ).join("");
-  drawerLabels.querySelectorAll("[data-label]").forEach(btn=>{btn.addEventListener("click",()=>{setLabelFilter(btn.dataset.label);closeDrawer();});});
+  if(!currentUser){drawerLabels.innerHTML='<div class="drawer-empty">No labels yet.</div>';return;}
+  const counts=new Map();
+  notes.forEach(n=>{if(n.deleted||n.removed)return;(n.labels||[]).forEach(l=>{counts.set(l,(counts.get(l)||0)+1);});});
+  const labels=userLabels.slice().sort((a,b)=>a.localeCompare(b));
+  if(!labels.length){drawerLabels.innerHTML='<div class="drawer-empty">No labels yet.</div>';return;}
+  drawerLabels.innerHTML=labels.map(label=>{
+    const count=counts.get(label)||0;
+    return `<div class="drawer-label-row">
+      <button class="drawer-label-chip" type="button" data-label="${escapeHTML(label)}">
+        <i class="fa-solid fa-tag"></i> ${escapeHTML(label)}<span class="label-count">${count}</span>
+      </button>
+      <button class="drawer-label-del" type="button" data-del-label="${escapeHTML(label)}" title="Delete label permanently" aria-label="Delete label"><i class="fa-solid fa-xmark"></i></button>
+    </div>`;
+  }).join("");
+  drawerLabels.querySelectorAll("[data-label]").forEach(btn=>{
+    btn.addEventListener("click",(e)=>{e.stopPropagation();setLabelFilter(btn.dataset.label);closeDrawer();});
+  });
+  drawerLabels.querySelectorAll("[data-del-label]").forEach(btn=>{
+    btn.addEventListener("click",(e)=>{e.stopPropagation();deleteLabelPermanently(btn.dataset.delLabel);});
+  });
+}
+async function deleteLabelPermanently(label){
+  if(!currentUser||!label)return;
+  if(!confirm(`Delete label "${label}" permanently? It will be removed from all your notes.`))return;
+  try{
+    const next=userLabels.filter(l=>l!==label);
+    await updateDoc(doc(db,"users",currentUser.uid),{labels:next});
+    userLabels=next;
+    const affected=notes.filter(n=>n.owner===currentUser.uid&&(n.labels||[]).includes(label));
+    for(const n of affected){
+      try{await updateDoc(doc(db,"notes",n.id),{labels:(n.labels||[]).filter(l=>l!==label)});}catch(e){}
+    }
+    if(activeLabelFilter===label){activeLabelFilter=null;renderNotes();}
+    renderDrawerLabels();
+    if(labelModal.classList.contains("open")){renderLabelList();renderLabelSuggestions();}
+    toast("Label deleted.","success");
+  }catch(e){toast("Could not delete label.","error");}
 }
 function openDrawer(){drawer.classList.add("open");drawer.setAttribute("aria-hidden","false");drawerOverlay.classList.add("open");updateDrawerCounts();}
 function closeDrawer(){drawer.classList.remove("open");drawer.setAttribute("aria-hidden","true");drawerOverlay.classList.remove("open");}
@@ -1652,11 +1715,19 @@ function renderCollabList(){
 async function toggleCollaborator(noteId,uid){
   const note=notes.find(n=>n.id===noteId);if(!note||!currentUser||note.owner!==currentUser.uid)return;
   const collabs=new Set(note.collaborators||[]);
-  if(collabs.has(uid))collabs.delete(uid);else collabs.add(uid);
+  const adding=!collabs.has(uid);
+  if(adding){
+    const target=allUsers.find(u=>u.uid===uid);
+    if(target&&target.collabPolicy==="noone"){
+      toast("This user has disabled collaborator invitations.","error");
+      return;
+    }
+  }
+  if(adding)collabs.add(uid);else collabs.delete(uid);
   const nextCollabs=Array.from(collabs);const nextVisible=[note.owner,...nextCollabs];
   try{
     await updateDoc(doc(db,"notes",noteId),{collaborators:nextCollabs,visibleTo:nextVisible,updatedAt:serverTimestamp(),updatedBy:currentUser.uid,updatedByName:currentUser.displayName||"User",updatedByPhoto:currentUser.photoURL||"",clientUpdatedAt:Date.now()});
-    renderCollabList();toast(collabs.has(uid)?"Collaborator added.":"Collaborator removed.","success");
+    renderCollabList();toast(adding?"Collaborator added.":"Collaborator removed.","success");
   }catch(e){toast("Could not update collaborators.","error");}
 }
 async function leaveNote(){
@@ -1679,7 +1750,7 @@ async function leaveNote(){
   }
 }
 
-/* ═══ Subtitle view (new) ═══ */
+/* ═══ Subtitle view ═══ */
 function extractNotePlainText(note){
   const safe=sanitizeHTML(note.body||"");
   const holder=document.createElement("div");
@@ -1772,7 +1843,7 @@ function renderSubtitleView(){
   });
 }
 
-function openSettingsModal(){settingsModal.classList.add("open");settingsModal.setAttribute("aria-hidden","false");updateCurrentFontUI();updatePasswordUI();}
+function openSettingsModal(){settingsModal.classList.add("open");settingsModal.setAttribute("aria-hidden","false");updateCurrentFontUI();updatePasswordUI();updateCollabPolicyUI();}
 function closeSettingsModal(){settingsModal.classList.remove("open");settingsModal.setAttribute("aria-hidden","true");}
 function openShortcutsModal(){
   shortcutsList.innerHTML=SHORTCUTS.map(s=>`<div class="shortcut-row"><span class="shortcut-label">${escapeHTML(s.label)}</span><span class="shortcut-keys">${s.keys.map(k=>`<span class="kbd">${escapeHTML(k)}</span>`).join("")}</span></div>`).join("");
@@ -1829,6 +1900,7 @@ removePasswordBtn.addEventListener("click",handleRemovePassword);
 forgotPasswordBtn.addEventListener("click",handleForgotPassword);
 settingsPasswordConfirm.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();handleSetPassword();}});
 settingsPasswordAnswer.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();handleSetPassword();}});
+settingsCollabPolicy.addEventListener("change",handleCollabPolicyChange);
 
 passwordSubmitBtn.addEventListener("click",submitPasswordPrompt);
 passwordCancelBtn.addEventListener("click",()=>closePasswordModal(false));
@@ -2005,7 +2077,6 @@ removedCloseBtn.addEventListener("click",closeRemovedModal);
 removedModal.addEventListener("click",e=>{if(e.target===removedModal)closeRemovedModal();});
 undoBtn.addEventListener("click",undoLastAction);
 
-/* subtitle view listeners (new) */
 subtitleCloseBtn.addEventListener("click",closeSubtitleModal);
 subtitleModal.addEventListener("click",e=>{if(e.target===subtitleModal)closeSubtitleModal();});
 subtitleWordsSelect.addEventListener("change",renderSubtitleView);
