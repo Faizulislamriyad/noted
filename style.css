@@ -576,3 +576,18 @@ img{max-width:100%;display:block}
 
 /* Fix preview text-size */
 .note-preview p,.note-preview div{margin:0;font-size:inherit;line-height:inherit}
+/* ═══ Floating notification button (mobile) ═══ */
+.notif-fab{display:none}
+@media(max-width:900px){
+  #notifications-btn{display:none}
+  .notif-fab{
+    position:fixed;z-index:40;
+    right:calc(16px + env(safe-area-inset-right));
+    bottom:calc(20px + env(safe-area-inset-bottom));
+    width:44px;height:44px;display:grid;place-items:center;padding:0;
+    border:0;border-radius:50%;background:var(--accent);color:#fff;
+    font-size:17px;box-shadow:var(--shadow-md);opacity:.7;cursor:pointer;
+  }
+  .notif-fab:active{transform:scale(.94)}
+  [data-theme="dark"] .notif-fab{color:#0b1220}
+}

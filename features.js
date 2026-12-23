@@ -1,6 +1,6 @@
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
 import { collection, query, where, limit, onSnapshot, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc, serverTimestamp, arrayRemove } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
-import { auth, db, isIOS, appLoader, authScreen, appRoot, googleSigninBtn, authError, notifBadge, userAvatar, userMenu, userMenuAvatar, userName, userEmail, collabStatusBadge, collabStatusText, collabStatusAvatars, notesLoading, notesGrid, emptyState, searchEmpty, activeFilter, editorModal, settingsModal, currentFontName, importFontBtn, resetFontBtn, passwordSetupForm, passwordSetInfo, settingsPasswordInput, settingsPasswordConfirm, settingsPasswordAnswer, passwordError, settingsCollabPolicy, shortcutsModal, shortcutsList, collabModal, collabList, collabSub, collabLeaveRow, passwordModal, passwordModalTitle, passwordModalSub, passwordInput, passwordModalError, subtitleModal, subtitleBody, subtitleWordsSelect, reminderBanner, reminderMarquee, reminderModal, remindSingleInput, weeklyListEl, notificationsModal, notifListEl, scheduleDeleteModal, scheduleDeleteInput, scheduleDeleteError, scheduleDeleteConfirmBtn, scheduleDeleteCancelBtn, DAY_KEYS, DAY_LABELS, DAY_ORDER, ONLINE_WINDOW_MS, SHORTCUTS, escapeHTML, avatarHTML, timeMs, timeAgo, toast, hashPassword, decodePwd, state } from "./core.js";
+import { auth, db, isIOS, appLoader, authScreen, appRoot, googleSigninBtn, authError, notifBadge, notifFabBadge, userAvatar, userMenu, userMenuAvatar, userName, userEmail, collabStatusBadge, collabStatusText, collabStatusAvatars, notesLoading, notesGrid, emptyState, searchEmpty, activeFilter, editorModal, settingsModal, currentFontName, importFontBtn, resetFontBtn, passwordSetupForm, passwordSetInfo, settingsPasswordInput, settingsPasswordConfirm, settingsPasswordAnswer, passwordError, settingsCollabPolicy, shortcutsModal, shortcutsList, collabModal, collabList, collabSub, collabLeaveRow, passwordModal, passwordModalTitle, passwordModalSub, passwordInput, passwordModalError, subtitleModal, subtitleBody, subtitleWordsSelect, reminderBanner, reminderMarquee, reminderModal, remindSingleInput, weeklyListEl, notificationsModal, notifListEl, scheduleDeleteModal, scheduleDeleteInput, scheduleDeleteError, scheduleDeleteConfirmBtn, scheduleDeleteCancelBtn, DAY_KEYS, DAY_LABELS, DAY_ORDER, ONLINE_WINDOW_MS, SHORTCUTS, escapeHTML, avatarHTML, timeMs, timeAgo, toast, hashPassword, decodePwd, state } from "./core.js";
 import { sanitizeHTML, applyEditorFont, openEditor, closeEditor, updateEditorMeta } from "./editor.js";
 import { subscribeToNotes, handleJoinPublicNote, renderNotes, renderDrawerLabels } from "./notes.js";
 
@@ -65,15 +65,14 @@ export async function loadUserPasswordHash(){
       userSecurityAnswerHash=data.securityAnswerHash||null;
       state.userLabels=Array.isArray(data.labels)?data.labels.filter(l=>typeof l==="string"&&l.length>0):[];
       userCollabPolicy=data.collabPolicy==="noone"?"noone":"anyone";
-      currentReminder=data.remindMeNote||"";
-      weeklyReminders=data.weeklyReminders||{mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""};
+      applyServerReminders(data);
     }else{
       state.userPasswordHash=null;userSecurityAnswerHash=null;state.userLabels=[];userCollabPolicy="anyone";
-      currentReminder="";weeklyReminders={mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""};
+      applyServerReminders({});
     }
   }catch(e){
     state.userPasswordHash=null;userSecurityAnswerHash=null;state.userLabels=[];userCollabPolicy="anyone";
-    currentReminder="";weeklyReminders={mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""};
+    loadLocalReminders();
   }
   updatePasswordUI();
   updateCollabPolicyUI();
@@ -132,7 +131,7 @@ export function updateUserUI(user){
 export function showApp(user){
   state.currentUser=user;
   authScreen.classList.add("hidden");appRoot.classList.remove("hidden");appLoader.classList.add("hidden");
-  updateUserUI(user);upsertUserProfile(user);loadUserPasswordHash();
+  updateUserUI(user);upsertUserProfile(user);loadLocalReminders();loadUserPasswordHash();
   subscribeToUsers();loadOwnFont();subscribeToNotes();subscribeToNotifications();
   if(pendingJoinShareId){
     const joinId=pendingJoinShareId;pendingJoinShareId=null;
@@ -185,8 +184,13 @@ export async function ensureFontsLoaded(noteList){
   if(pending.length)await Promise.all(pending);
 }
 export function applyFont(el,uid){const f=state.fontCache[uid];if(f&&f.family)el.style.fontFamily=`'${f.family}', var(--default-font)`;else el.style.fontFamily="";}
+export function applyReminderFont(){
+  if(!state.currentUser)return;
+  [reminderMarquee,remindSingleInput,...weeklyListEl.querySelectorAll("input")].forEach(el=>applyFont(el,state.currentUser.uid));
+}
 export function updateCurrentFontUI(){
   if(!state.currentUser)return;
+  applyReminderFont();
   const f=state.fontCache[state.currentUser.uid];
   if(f){currentFontName.textContent=f.name;resetFontBtn.classList.remove("hidden");importFontBtn.innerHTML='<i class="fa-solid fa-upload"></i> Replace Font';}
   else{currentFontName.textContent="Default font";resetFontBtn.classList.add("hidden");importFontBtn.innerHTML='<i class="fa-solid fa-upload"></i> Import Font';}
@@ -352,15 +356,22 @@ export async function toggleCollaborator(noteId,uid){
     }
   }
   if(adding)collabs.add(uid);else collabs.delete(uid);
+  const prevCollabs=note.collaborators||[],prevVisible=note.visibleTo||[note.owner,...prevCollabs];
   const nextCollabs=Array.from(collabs);const nextVisible=[note.owner,...nextCollabs];
+  // Show the change immediately; the write below runs in the background.
+  note.collaborators=nextCollabs;note.visibleTo=nextVisible;
+  renderCollabList();toast(adding?"Collaborator added.":"Collaborator removed.","success");
   try{
     await updateDoc(doc(db,"notes",noteId),{collaborators:nextCollabs,visibleTo:nextVisible,updatedAt:serverTimestamp(),updatedBy:state.currentUser.uid,updatedByName:state.currentUser.displayName||"User",updatedByPhoto:state.currentUser.photoURL||"",clientUpdatedAt:Date.now()});
     if(adding&&uid!==state.currentUser.uid){
-      await createNotification(uid,"collab-add","New collaboration",
+      createNotification(uid,"collab-add","New collaboration",
         `${state.currentUser.displayName||"Someone"} added you as a collaborator on "${note.title||"Untitled note"}".`,noteId);
     }
-    renderCollabList();toast(adding?"Collaborator added.":"Collaborator removed.","success");
-  }catch(e){toast("Could not update collaborators.","error");}
+  }catch(e){
+    const current=state.notes.find(n=>n.id===noteId);
+    if(current){current.collaborators=prevCollabs;current.visibleTo=prevVisible;}
+    renderCollabList();toast("Could not update collaborators.","error");
+  }
 }
 export async function leaveNote(){
   const note=state.notes.find(n=>n.id===collabNoteId);if(!note||!state.currentUser)return;
@@ -398,14 +409,12 @@ export function subscribeToNotifications(){
   },err=>console.warn("Notifications:",err));
 }
 export function updateNotifBadge(){
-  if(!notifBadge)return;
   const unread=notifications.filter(n=>!n.read).length;
-  if(unread>0){
-    notifBadge.textContent=unread>9?"9+":String(unread);
-    notifBadge.classList.remove("hidden");
-  }else{
-    notifBadge.classList.add("hidden");
-  }
+  [notifBadge,notifFabBadge].forEach(badge=>{
+    if(!badge)return;
+    if(unread>0)badge.textContent=unread>9?"9+":String(unread);
+    badge.classList.toggle("hidden",unread===0);
+  });
 }
 export async function createNotification(toUid,type,title,body,noteId){
   if(!state.currentUser||!toUid)return;
@@ -429,8 +438,10 @@ export function openNotificationsModal(){
   renderNotifications();
 }
 export function closeNotificationsModal(){
+  const wasOpen=notificationsModal.classList.contains("open");
   notificationsModal.classList.remove("open");
   notificationsModal.setAttribute("aria-hidden","true");
+  if(wasOpen)markAllNotificationsRead();
 }
 export function renderNotifications(){
   if(!notifications.length){
@@ -480,7 +491,11 @@ export async function markNotificationRead(id){
 }
 export async function markAllNotificationsRead(){
   const unread=notifications.filter(n=>!n.read);
-  for(const n of unread){try{await updateDoc(doc(db,"notifications",n.id),{read:true});}catch{}}
+  if(!unread.length)return;
+  unread.forEach(n=>{n.read=true;});
+  updateNotifBadge();
+  if(notificationsModal.classList.contains("open"))renderNotifications();
+  await Promise.all(unread.map(n=>updateDoc(doc(db,"notifications",n.id),{read:true}).catch(e=>console.warn("markRead:",e))));
 }
 export async function clearAllNotifications(){
   if(!confirm("Clear all notifications?"))return;
@@ -491,6 +506,7 @@ export function openReminderModal(){
   if(!state.currentUser)return;
   remindSingleInput.value=currentReminder||"";
   renderWeeklyInputs();
+  applyReminderFont();
   reminderModal.classList.add("open");
   reminderModal.setAttribute("aria-hidden","false");
 }
@@ -506,37 +522,62 @@ export function renderWeeklyInputs(){
     </div>
   `).join("");
 }
-export async function saveSingleReminder(){
+export function saveSingleReminder(){
   if(!state.currentUser)return;
-  const val=remindSingleInput.value.trim();
-  try{
-    await updateDoc(doc(db,"users",state.currentUser.uid),{remindMeNote:val});
-    currentReminder=val;
-    renderReminderBanner();
-    toast("Reminder saved.","success");
-  }catch(e){toast("Could not save.","error");}
+  currentReminder=remindSingleInput.value.trim();
+  persistReminders("Reminder saved.");
 }
-export async function clearSingleReminder(){
+export function clearSingleReminder(){
   if(!state.currentUser)return;
-  try{
-    await updateDoc(doc(db,"users",state.currentUser.uid),{remindMeNote:""});
-    currentReminder="";remindSingleInput.value="";
-    renderReminderBanner();
-    toast("Reminder cleared.","success");
-  }catch(e){toast("Could not clear.","error");}
+  currentReminder="";remindSingleInput.value="";
+  persistReminders("Reminder cleared.");
 }
-export async function saveWeeklyReminders(){
+export function saveWeeklyReminders(){
   if(!state.currentUser)return;
   const newVal={...weeklyReminders};
   weeklyListEl.querySelectorAll("input[data-day]").forEach(inp=>{
     newVal[inp.dataset.day]=inp.value.trim();
   });
+  weeklyReminders=newVal;
+  persistReminders("Weekly reminders saved.");
+}
+const emptyWeek=()=>({mon:"",tue:"",wed:"",thu:"",fri:"",sat:"",sun:""});
+const reminderKey=()=>`noted-reminders-${state.currentUser.uid}`;
+function readLocalReminders(){try{return JSON.parse(localStorage.getItem(reminderKey()));}catch{return null;}}
+function writeLocalReminders(synced){
+  try{localStorage.setItem(reminderKey(),JSON.stringify({note:currentReminder,weekly:weeklyReminders,synced}));return true;}
+  catch(e){console.warn("Reminder storage:",e);return false;}
+}
+export function loadLocalReminders(){
+  if(!state.currentUser)return;
+  const local=readLocalReminders();
+  currentReminder=local?.note||"";
+  weeklyReminders={...emptyWeek(),...local?.weekly};
+  renderReminderBanner();
+}
+async function syncReminders(){
+  const uid=state.currentUser.uid;
+  const data={remindMeNote:currentReminder,weeklyReminders};
+  const sent=JSON.stringify(data);
   try{
-    await updateDoc(doc(db,"users",state.currentUser.uid),{weeklyReminders:newVal});
-    weeklyReminders=newVal;
-    renderReminderBanner();
-    toast("Weekly reminders saved.","success");
-  }catch(e){toast("Could not save.","error");}
+    await setDoc(doc(db,"users",uid),data,{merge:true});
+    if(state.currentUser?.uid===uid&&sent===JSON.stringify({remindMeNote:currentReminder,weeklyReminders}))writeLocalReminders(true);
+  }catch(e){console.warn("Reminder sync:",e);toast("Reminder saved on this device only.","info");}
+}
+function persistReminders(message){
+  const stored=writeLocalReminders(false);
+  renderReminderBanner();
+  toast(stored?message:"Could not save on this device.",stored?"success":"error");
+  syncReminders();
+}
+// An unsynced local change wins; otherwise the server copy (from any device) wins.
+function applyServerReminders(data){
+  const local=readLocalReminders();
+  const onServer=data.remindMeNote!==undefined||data.weeklyReminders!==undefined;
+  if(local&&(!local.synced||!onServer)){loadLocalReminders();syncReminders();return;}
+  currentReminder=data.remindMeNote||"";
+  weeklyReminders={...emptyWeek(),...data.weeklyReminders};
+  if(onServer)writeLocalReminders(true);
 }
 export function renderReminderBanner(){
   if(!reminderBanner||!reminderMarquee)return;

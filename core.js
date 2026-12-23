@@ -55,6 +55,7 @@ export const appLoader=$("app-loader"),authScreen=$("auth-screen"),appRoot=$("ap
 export const googleSigninBtn=$("google-signin-btn"),authError=$("auth-error");
 export const themeToggle=$("theme-toggle"),settingsBtn=$("settings-btn"),shortcutsBtn=$("shortcuts-btn");
 export const notificationsBtn=$("notifications-btn"),notifBadge=$("notif-badge");
+export const notificationsFab=$("notifications-fab"),notifFabBadge=$("notif-fab-badge");
 export const drawerBtn=$("drawer-btn"),drawer=$("drawer"),drawerOverlay=$("drawer-overlay"),drawerCloseBtn=$("drawer-close-btn");
 export const drawerLabels=$("drawer-labels"),drawerRecycleBtn=$("drawer-recycle-btn"),drawerRemovedBtn=$("drawer-removed-btn"),drawerProtectedBtn=$("drawer-protected-btn");
 export const drawerRemindersBtn=$("drawer-reminders-btn");
