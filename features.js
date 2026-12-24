@@ -1,8 +1,8 @@
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
 import { collection, query, where, limit, onSnapshot, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc, serverTimestamp, arrayRemove } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
-import { auth, db, isIOS, appLoader, authScreen, appRoot, googleSigninBtn, authError, notifBadge, notifFabBadge, userAvatar, userMenu, userMenuAvatar, userName, userEmail, collabStatusBadge, collabStatusText, collabStatusAvatars, notesLoading, notesGrid, emptyState, searchEmpty, activeFilter, editorModal, settingsModal, currentFontName, importFontBtn, resetFontBtn, passwordSetupForm, passwordSetInfo, settingsPasswordInput, settingsPasswordConfirm, settingsPasswordAnswer, passwordError, settingsCollabPolicy, shortcutsModal, shortcutsList, collabModal, collabList, collabSub, collabLeaveRow, passwordModal, passwordModalTitle, passwordModalSub, passwordInput, passwordModalError, subtitleModal, subtitleBody, subtitleWordsSelect, reminderBanner, reminderMarquee, reminderModal, remindSingleInput, weeklyListEl, notificationsModal, notifListEl, scheduleDeleteModal, scheduleDeleteInput, scheduleDeleteError, scheduleDeleteConfirmBtn, scheduleDeleteCancelBtn, DAY_KEYS, DAY_LABELS, DAY_ORDER, ONLINE_WINDOW_MS, SHORTCUTS, escapeHTML, avatarHTML, timeMs, timeAgo, toast, hashPassword, decodePwd, state } from "./core.js";
+import { auth, db, isIOS, appLoader, authScreen, appRoot, googleSigninBtn, authError, notifBadge, notifFabBadge, userAvatar, userMenu, userMenuAvatar, userName, userEmail, collabStatusBadge, collabStatusText, collabStatusAvatars, notesLoading, notesGrid, emptyState, searchEmpty, activeFilter, editorModal, settingsModal, currentFontName, importFontBtn, resetFontBtn, passwordSetupForm, passwordSetInfo, settingsPasswordInput, settingsPasswordConfirm, settingsPasswordAnswer, passwordError, settingsCollabPolicy, shortcutsModal, shortcutsList, collabModal, collabList, collabSub, collabLeaveRow, passwordModal, passwordModalTitle, passwordModalSub, passwordInput, passwordModalError, subtitleModal, subtitleBody, subtitleWordsSelect, reminderBanner, reminderMarquee, reminderModal, remindSingleInput, weeklyListEl, notificationsModal, notifListEl, scheduleDeleteModal, scheduleDeleteInput, scheduleDeleteError, scheduleDeleteConfirmBtn, scheduleDeleteCancelBtn, DAY_KEYS, DAY_LABELS, DAY_ORDER, ONLINE_WINDOW_MS, SHORTCUTS, escapeHTML, avatarHTML, timeMs, timeAgo, toast, hashPassword, decodePwd, state, RECYCLE_DAYS } from "./core.js";
 import { sanitizeHTML, applyEditorFont, openEditor, closeEditor, updateEditorMeta } from "./editor.js";
-import { subscribeToNotes, handleJoinPublicNote, renderNotes, renderDrawerLabels } from "./notes.js";
+import { subscribeToNotes, handleJoinPublicNote, renderNotes, renderDrawerLabels, openRecycleModal } from "./notes.js";
 
 let pendingJoinShareId=(()=>{try{const p=new URLSearchParams(window.location.search);return p.get("join");}catch(e){return null;}})();
 let unsubscribeUsers=null;
@@ -430,7 +430,8 @@ export async function createNotification(toUid,type,title,body,noteId){
       createdAt:serverTimestamp(),
       clientCreatedAt:Date.now()
     });
-  }catch(e){console.warn("createNotification:",e);}
+    return true;
+  }catch(e){console.warn("createNotification:",e);return false;}
 }
 export function openNotificationsModal(){
   notificationsModal.classList.add("open");
@@ -450,6 +451,7 @@ export function renderNotifications(){
   }
   const iconMap={
     "collab-add":"fa-user-plus",
+    "recycle-warning":"fa-trash-can",
     "schedule-delete-reminder":"fa-clock",
     "schedule-delete-done":"fa-trash-can"
   };
@@ -472,7 +474,8 @@ export function renderNotifications(){
       const n=notifications.find(x=>x.id===id);
       if(n&&n.noteId){
         const exists=state.notes.find(x=>x.id===n.noteId);
-        if(exists&&!exists.deleted){
+        if(exists&&exists.deleted){closeNotificationsModal();openRecycleModal();}
+        else if(exists){
           closeNotificationsModal();
           openEditor(n.noteId);
         }
@@ -579,6 +582,17 @@ function applyServerReminders(data){
   weeklyReminders={...emptyWeek(),...data.weeklyReminders};
   if(onServer)writeLocalReminders(true);
 }
+const marqueeKey=()=>`noted-marquee-${state.currentUser?.uid}`;
+function isMarqueeOn(){try{return localStorage.getItem(marqueeKey())!=="off";}catch{return true;}}
+function applyMarqueeState(on){
+  reminderBanner.classList.toggle("is-off",!on);
+  document.getElementById("reminder-switch").setAttribute("aria-checked",String(on));
+}
+export function toggleMarquee(){
+  const on=reminderBanner.classList.contains("is-off");
+  try{localStorage.setItem(marqueeKey(),on?"on":"off");}catch{}
+  applyMarqueeState(on);
+}
 export function renderReminderBanner(){
   if(!reminderBanner||!reminderMarquee)return;
   const todayKey=DAY_KEYS[new Date().getDay()];
@@ -591,6 +605,7 @@ export function renderReminderBanner(){
     return;
   }
   reminderBanner.classList.remove("hidden");
+  applyMarqueeState(isMarqueeOn());
   reminderMarquee.innerHTML=parts.map(p=>`<span class="reminder-item">${escapeHTML(p)}</span>`).join("");
   reminderMarquee.style.animation="none";
   void reminderMarquee.offsetHeight;
@@ -661,7 +676,35 @@ export async function cancelScheduleDelete(noteId){
     closeScheduleDeleteModal();
   }catch(e){toast("Could not cancel.","error");}
 }
+const DAY_MS=24*60*60*1000;
+let recycleCheckRunning=false;
+/* A note is only removed after its warning has been out for a full day. */
+export async function checkRecycleBin(){
+  if(!state.currentUser||recycleCheckRunning)return;
+  recycleCheckRunning=true;
+  try{
+    for(const note of state.notes){
+      if(!note.deleted||note.owner!==state.currentUser.uid)continue;
+      const deletedAt=timeMs(note.deletedAt);
+      if(!deletedAt)continue;
+      const now=Date.now(),due=deletedAt+RECYCLE_DAYS*DAY_MS;
+      if(now<due-DAY_MS)continue;
+      const warnedAt=Number(note.purgeWarnedAt)||0;
+      try{
+        if(warnedAt<deletedAt){
+          const sent=await createNotification(state.currentUser.uid,"recycle-warning","Recycle bin: 1 day left",
+            `"${note.title||"Untitled note"}" will be permanently deleted in 1 day. Restore it from the Recycle bin to keep it.`,note.id);
+          if(sent)await updateDoc(doc(db,"notes",note.id),{purgeWarnedAt:now});
+        }else if(now>=due&&now-warnedAt>=DAY_MS){
+          if(note.shareId){try{await deleteDoc(doc(db,"publicShares",note.shareId));}catch{}}
+          await deleteDoc(doc(db,"notes",note.id));
+        }
+      }catch(e){console.warn("Recycle bin:",e);}
+    }
+  }finally{recycleCheckRunning=false;}
+}
 export async function checkScheduledDeletes(){
+  checkRecycleBin();
   if(!state.currentUser||!state.notes.length)return;
   const now=Date.now();
   for(const note of state.notes){

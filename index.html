@@ -77,14 +77,6 @@
         <button class="icon-btn" id="version-btn" type="button" title="Version details" aria-label="Version details">
           <i class="fa-solid fa-circle-info"></i>
         </button>
-        <div class="user-menu-wrap" id="mobile-more-wrap">
-          <button class="icon-btn" id="mobile-more-btn" type="button" title="More" aria-label="More">
-            <i class="fa-solid fa-ellipsis-vertical"></i>
-          </button>
-          <div class="user-menu hidden" id="mobile-more-menu">
-            <button class="menu-item" id="mobile-version-btn" type="button"><i class="fa-solid fa-circle-info"></i> Version Details</button>
-          </div>
-        </div>
         <div class="user-menu-wrap">
           <button class="user-btn" id="user-menu-btn" type="button" aria-label="Account menu">
             <span id="user-avatar"></span><i class="fa-solid fa-chevron-down chevron"></i>
@@ -102,7 +94,11 @@
       </div>
     </div>
     <div class="reminder-banner hidden" id="reminder-banner">
-      <div class="reminder-marquee" id="reminder-marquee"></div>
+      <div class="reminder-track">
+        <div class="reminder-marquee" id="reminder-marquee"></div>
+        <div class="reminder-off-label">Reminder is off</div>
+      </div>
+      <button class="reminder-switch" id="reminder-switch" type="button" role="switch" aria-checked="true" aria-label="Show reminder line" title="Show or hide the reminder line"></button>
     </div>
   </header>
 
@@ -135,6 +131,9 @@
     </button>
     <button class="drawer-item" id="drawer-protected-btn" type="button">
       <i class="fa-solid fa-lock"></i> Protected notes
+    </button>
+    <button class="drawer-item" id="drawer-version-btn" type="button">
+      <i class="fa-solid fa-circle-info"></i> Version Details
     </button>
     <div class="drawer-divider"></div>
     <div class="drawer-section-title drawer-tools-title">More Tools</div>
@@ -520,9 +519,22 @@
       <button class="icon-btn" id="version-close-btn" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <p class="modal-sub">Current version: <strong>5.0</strong></p>
+      <p class="modal-sub">Current version: <strong>5.0.1</strong></p>
       <details class="version-item" open>
-        <summary>Version 5.0<small>Current</small></summary>
+        <summary>Version 5.0.1<small>Current</small></summary>
+        <h4>New features</h4>
+        <ul>
+          <li>On/off switch for the reminder line</li>
+          <li>Notification one day before a note is auto deleted from the Recycle bin</li>
+          <li>Recycle bin notes are now auto deleted after 30 days</li>
+        </ul>
+        <h4>Improvements</h4>
+        <ul>
+          <li>Version Details moved to the side menu on phones</li>
+        </ul>
+      </details>
+      <details class="version-item">
+        <summary>Version 5.0<small>Previous</small></summary>
         <h4>New features</h4>
         <ul>
           <li>Version Details screen (header on desktop, 3-dot menu on phone)</li>
@@ -534,7 +546,7 @@
         </ul>
       </details>
       <details class="version-item">
-        <summary>Version 4.9.9<small>Previous</small></summary>
+        <summary>Version 4.9.9<small>Older</small></summary>
         <h4>New features</h4>
         <ul>
           <li>Note themes: Default, Winter, Eid, Summer, Party and New Year 2027</li>
