@@ -591,3 +591,50 @@ img{max-width:100%;display:block}
   .notif-fab:active{transform:scale(.94)}
   [data-theme="dark"] .notif-fab{color:#0b1220}
 }
+
+/* ═══ Note themes ═══ */
+.note-card[data-note-theme="winter"],.editor-panel[data-note-theme="winter"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27220%27%20height%3D%27220%27%3E%3Cpath%20transform%3D%27translate%2830%2034%29%20scale%281.1%29%27%20d%3D%27M0-10V10M-8.7-5%208.7%205M-8.7%205%208.7-5%27%20stroke%3D%27%2342a5f5%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20fill%3D%27none%27%20opacity%3D%27.45%27/%3E%3Cpath%20transform%3D%27translate%28160%2090%29%20scale%280.8%29%27%20d%3D%27M0-10V10M-8.7-5%208.7%205M-8.7%205%208.7-5%27%20stroke%3D%27%2342a5f5%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20fill%3D%27none%27%20opacity%3D%27.45%27/%3E%3Cpath%20transform%3D%27translate%2880%20170%29%20scale%280.7%29%27%20d%3D%27M0-10V10M-8.7-5%208.7%205M-8.7%205%208.7-5%27%20stroke%3D%27%2342a5f5%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20fill%3D%27none%27%20opacity%3D%27.45%27/%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%2730%27%20r%3D%272%27%20fill%3D%27%2364b5f6%27%20opacity%3D%27.4%27/%3E%3Ccircle%20cx%3D%27195%27%20cy%3D%27185%27%20r%3D%272.5%27%20fill%3D%27%2364b5f6%27%20opacity%3D%27.4%27/%3E%3C/svg%3E"),linear-gradient(145deg,rgba(66,165,245,.22),transparent 75%)}
+.note-card[data-note-theme="eid"],.editor-panel[data-note-theme="eid"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27220%27%20height%3D%27220%27%3E%3Cpath%20d%3D%27M178%2018a20%2020%200%201%200%2018%2032%2016%2016%200%201%201-18-32Z%27%20fill%3D%27%23d4a017%27%20opacity%3D%27.42%27/%3E%3Cpath%20transform%3D%27translate%2840%2070%29%20scale%280.7%29%27%20d%3D%27M0-10%202.5-2.5%2010%200%202.5%202.5%200%2010-2.5%202.5-10%200-2.5-2.5Z%27%20fill%3D%27%23d4a017%27%20opacity%3D%27.4%27/%3E%3Cpath%20transform%3D%27translate%28110%20160%29%20scale%280.6%29%27%20d%3D%27M0-10%202.5-2.5%2010%200%202.5%202.5%200%2010-2.5%202.5-10%200-2.5-2.5Z%27%20fill%3D%27%23109664%27%20opacity%3D%27.4%27/%3E%3Cpath%20transform%3D%27translate%28190%20130%29%20scale%280.5%29%27%20d%3D%27M0-10%202.5-2.5%2010%200%202.5%202.5%200%2010-2.5%202.5-10%200-2.5-2.5Z%27%20fill%3D%27%23d4a017%27%20opacity%3D%27.4%27/%3E%3C/svg%3E"),linear-gradient(145deg,rgba(16,150,100,.24),transparent 75%)}
+.note-card[data-note-theme="summer"],.editor-panel[data-note-theme="summer"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27220%27%20height%3D%27220%27%3E%3Cg%20stroke%3D%27%23ffa000%27%20stroke-width%3D%273%27%20stroke-linecap%3D%27round%27%20opacity%3D%27.35%27%3E%3Ccircle%20cx%3D%27180%27%20cy%3D%2740%27%20r%3D%2713%27%20fill%3D%27%23ffc107%27/%3E%3Cpath%20d%3D%27M180%2014v7M180%2059v7M154%2040h7M199%2040h7M162%2022l5%205M193%2053l5%205M162%2058l5-5M193%2027l5-5%27/%3E%3C/g%3E%3Cpath%20d%3D%27M10%20170q14-10%2028%200t28%200t28%200%27%20fill%3D%27none%27%20stroke%3D%27%2329b6f6%27%20stroke-width%3D%273%27%20opacity%3D%27.35%27/%3E%3C/svg%3E"),linear-gradient(145deg,rgba(255,160,0,.24),transparent 75%)}
+.note-card[data-note-theme="party"],.editor-panel[data-note-theme="party"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27220%27%20height%3D%27220%27%3E%3Crect%20x%3D%2720%27%20y%3D%2730%27%20width%3D%279%27%20height%3D%274%27%20rx%3D%271%27%20transform%3D%27rotate%2830%2020%2030%29%27%20fill%3D%27%23e91e63%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%2790%27%20y%3D%2760%27%20width%3D%279%27%20height%3D%274%27%20rx%3D%271%27%20transform%3D%27rotate%28-40%2090%2060%29%27%20fill%3D%27%23ffb300%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%27170%27%20y%3D%2728%27%20width%3D%279%27%20height%3D%274%27%20rx%3D%271%27%20transform%3D%27rotate%2860%20170%2028%29%27%20fill%3D%27%2329b6f6%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%2750%27%20y%3D%27140%27%20width%3D%279%27%20height%3D%274%27%20rx%3D%271%27%20transform%3D%27rotate%28-20%2050%20140%29%27%20fill%3D%27%2366bb6a%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%27150%27%20y%3D%27120%27%20width%3D%279%27%20height%3D%274%27%20rx%3D%271%27%20transform%3D%27rotate%2845%20150%20120%29%27%20fill%3D%27%23ab47bc%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%27190%27%20y%3D%27180%27%20width%3D%279%27%20height%3D%274%27%20rx%3D%271%27%20transform%3D%27rotate%28-55%20190%20180%29%27%20fill%3D%27%23e91e63%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%27110%27%20y%3D%27195%27%20width%3D%279%27%20height%3D%274%27%20rx%3D%271%27%20transform%3D%27rotate%2815%20110%20195%29%27%20fill%3D%27%2329b6f6%27%20opacity%3D%27.45%27/%3E%3Ccircle%20cx%3D%27130%27%20cy%3D%2735%27%20r%3D%273%27%20fill%3D%27%23ffb300%27%20opacity%3D%27.4%27/%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2795%27%20r%3D%273%27%20fill%3D%27%23ab47bc%27%20opacity%3D%27.4%27/%3E%3C/svg%3E"),linear-gradient(145deg,rgba(233,30,99,.2),transparent 75%)}
+.note-card[data-note-theme="newyear"],.editor-panel[data-note-theme="newyear"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27220%27%20height%3D%27220%27%3E%3Cpath%20transform%3D%27translate%28178%2038%29%27%20d%3D%27M0-6V-16M0%206V16M-6%200H-16M6%200H16M-4-4-11-11M4%204%2011%2011M-4%204-11%2011M4-4%2011-11%27%20stroke%3D%27%23d4a017%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20opacity%3D%27.35%27/%3E%3Cpath%20transform%3D%27translate%2845%2095%29%27%20d%3D%27M0-6V-16M0%206V16M-6%200H-16M6%200H16M-4-4-11-11M4%204%2011%2011M-4%204-11%2011M4-4%2011-11%27%20stroke%3D%27%237c4dff%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20opacity%3D%27.35%27/%3E%3Cpath%20transform%3D%27translate%28120%2045%29%20scale%280.5%29%27%20d%3D%27M0-10%202.5-2.5%2010%200%202.5%202.5%200%2010-2.5%202.5-10%200-2.5-2.5Z%27%20fill%3D%27%23d4a017%27%20opacity%3D%27.4%27/%3E%3Ctext%20x%3D%27120%27%20y%3D%27185%27%20font-size%3D%2722%27%20font-weight%3D%27800%27%20font-family%3D%27sans-serif%27%20fill%3D%27%23d4a017%27%20opacity%3D%27.3%27%3E2027%3C/text%3E%3C/svg%3E"),linear-gradient(145deg,rgba(124,77,255,.26),transparent 75%)}
+.editor-panel:is([data-note-theme="winter"],[data-note-theme="eid"],[data-note-theme="summer"],[data-note-theme="party"],[data-note-theme="newyear"]){background-color:var(--note-bg,var(--surface))}
+.editor-panel:is([data-note-theme="winter"],[data-note-theme="eid"],[data-note-theme="summer"],[data-note-theme="party"],[data-note-theme="newyear"]) :is(.editor-toolbar,.editor-scroll,.editor-color-row,.editor-footer){background:transparent}
+.context-menu{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto}
+.context-label{padding:4px 6px;color:var(--text-muted);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.context-themes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 2px 8px;margin-bottom:4px;border-bottom:1px solid var(--sep)}
+.theme-chip{display:flex;align-items:center;gap:5px;padding:6px 7px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font:600 11px var(--default-font);text-align:left;cursor:pointer}
+.theme-chip:hover{background:var(--surface-2)}
+.theme-chip.active{border-color:var(--accent);color:var(--accent)}
+
+/* ═══ Reminder text: normal weight on desktop ═══ */
+@media(min-width:901px){.reminder-banner,.reminder-marquee{font-weight:400}}
+
+/* ═══ Keep code spacing in card previews ═══ */
+.note-preview{white-space:pre-wrap}
+.note-preview,.editor-body,.composer-body{tab-size:4}
+
+/* ═══ Pinned note glow (night mode) ═══ */
+[data-theme="dark"] .note-card.is-pinned{border-color:rgba(138,180,248,.6);animation:pinGlow 3s ease-in-out infinite}
+@keyframes pinGlow{
+  0%,100%{box-shadow:0 0 4px rgba(138,180,248,.25);border-color:rgba(138,180,248,.45)}
+  50%{box-shadow:0 0 14px rgba(138,180,248,.6);border-color:rgba(174,203,250,.95)}
+}
+
+/* ═══ More Tools links ═══ */
+a.drawer-item{text-decoration:none;flex-shrink:0}
+.drawer-tools-title{padding:6px 20px 4px}
+
+/* ═══ Mobile header ═══ */
+@media(max-width:900px){
+  .header-inner{gap:10px 6px;padding:10px 12px}
+  .header-left{gap:6px}
+  .brand{gap:7px;margin:0}
+  .header-actions{margin-left:auto;gap:6px}
+  .header-actions .collab-status-badge.solo{display:none}
+  .header-left .icon-btn,.header-actions .icon-btn{width:36px;height:36px;border-radius:11px;background:var(--surface-2)}
+  .user-btn{height:36px;padding:2px;border:0;background:transparent}
+  .user-btn .chevron{display:none}
+  .user-btn .avatar{width:32px;height:32px}
+  .search-box{border-radius:999px;padding:0 16px}
+}

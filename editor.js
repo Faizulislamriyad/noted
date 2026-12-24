@@ -1,5 +1,5 @@
 import { collection, addDoc, updateDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
-import { db, composerCollapsed, composerExpanded, composerTitle, composerBody, composerSaveBtn, composerPalette, editorModal, editorPanel, editorTitle, editorBody, editorPalette, editorPinBtn, editorDeleteBtn, editorUndoBtn, editorRedoBtn, editorMeta, noteContextMenu, highlightPicker, COLORS, HIGHLIGHT_COLORS, ALLOWED_HIGHLIGHT_HEX, ALLOWED_TAGS, DANGEROUS_TAGS, PASSWORD_PATTERN, HEX_PATTERN, escapeHTML, avatarHTML, timeAgo, normalizeColor, rgbToHex, toast, setSaveStatus, encodePwd, decodePwd, state } from "./core.js";
+import { db, composerCollapsed, composerExpanded, composerTitle, composerBody, composerSaveBtn, composerPalette, editorModal, editorPanel, editorTitle, editorBody, editorPalette, editorPinBtn, editorDeleteBtn, editorUndoBtn, editorRedoBtn, editorMeta, noteContextMenu, highlightPicker, COLORS, HIGHLIGHT_COLORS, ALLOWED_HIGHLIGHT_HEX, ALLOWED_TAGS, DANGEROUS_TAGS, PASSWORD_PATTERN, HEX_PATTERN, escapeHTML, avatarHTML, timeAgo, normalizeColor, rgbToHex, toast, setSaveStatus, encodePwd, decodePwd, state, normalizeTheme } from "./core.js";
 import { loadUserPasswordHash, getActiveCollaborators, applyFont, promptForPassword } from "./features.js";
 import { closeNoteMenu, changeNoteColor } from "./notes.js";
 
@@ -392,7 +392,7 @@ export async function openEditor(noteId){
   editorBody.innerHTML=sanitizeHTML(note.body||"");
   attachPwdMaskHandlers(editorBody);
   wrapHexCodesAndLinks(editorBody);refreshHexCodeStyles(editorBody);
-  setEditorColor(note.color);
+  setEditorColor(note.color);editorPanel.dataset.noteTheme=normalizeTheme(note.theme);
   editorPinBtn.classList.toggle("active",Boolean(note.pinned));
   editorDeleteBtn.classList.toggle("hidden",note.owner!==state.currentUser?.uid);
   updateEditorMeta(note);setSaveStatus("");applyEditorFont();
@@ -450,7 +450,7 @@ export function applyNoteToEditor(note){
   editorTitle.value=note.title||"";
   editorBody.innerHTML=sanitizeHTML(note.body||"");
   attachPwdMaskHandlers(editorBody);wrapHexCodesAndLinks(editorBody);refreshHexCodeStyles(editorBody);
-  setEditorColor(note.color);
+  setEditorColor(note.color);editorPanel.dataset.noteTheme=normalizeTheme(note.theme);
   editorPinBtn.classList.toggle("active",Boolean(note.pinned));
   updateEditorMeta(note);applyEditorFont();
   state.activeNote={...note};state.pendingRemoteNote=null;

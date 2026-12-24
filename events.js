@@ -318,3 +318,9 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden&&state.activeNoteId&&state.editorDirty){clearTimeout(state.saveTimer);state.saveTimer=null;saveActiveNote();}
   if(!document.hidden){renderReminderBanner();}
 });
+
+/* Tab inserts indentation inside note bodies (Shift+Tab still moves focus) */
+[composerBody,editorBody].forEach(el=>el.addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return;
+  e.preventDefault();document.execCommand("insertText",false,"\t");
+}));

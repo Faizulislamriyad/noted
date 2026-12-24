@@ -1,5 +1,5 @@
 import { collection, query, where, limit, onSnapshot, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
-import { db, drawer, drawerOverlay, drawerLabels, drawerRemovedBadge, drawerRecycleBadge, searchInput, notesLoading, notesGrid, emptyState, searchEmpty, activeFilter, activeFilterLabel, editorPinBtn, labelModal, labelList, labelInput, labelSuggestionsWrap, labelSuggestions, recycleModal, recycleList, removedModal, removedList, shareModal, shareLinkInput, noteContextMenu, undoToast, undoProgress, undoToastText, RECYCLE_DAYS, escapeHTML, avatarHTML, timeMs, createdTime, timeAgo, timeUntil, daysAgo, normalizeColor, toast, generateShareId, state } from "./core.js";
+import { db, drawer, drawerOverlay, drawerLabels, drawerRemovedBadge, drawerRecycleBadge, searchInput, notesLoading, notesGrid, emptyState, searchEmpty, activeFilter, activeFilterLabel, editorPinBtn, labelModal, labelList, labelInput, labelSuggestionsWrap, labelSuggestions, recycleModal, recycleList, removedModal, removedList, shareModal, shareLinkInput, noteContextMenu, undoToast, undoProgress, undoToastText, RECYCLE_DAYS, escapeHTML, avatarHTML, timeMs, createdTime, timeAgo, timeUntil, daysAgo, normalizeColor, toast, generateShareId, state, NOTE_THEMES, normalizeTheme } from "./core.js";
 import { wrapHexCodesAndLinks, sanitizeHTML, stripHTML, applyEditorFont, openEditor, closeEditor, handleActiveNoteRemoteUpdate, buildPalette, updatePaletteSelection } from "./editor.js";
 import { loadUserPasswordHash, updateCollabStatusBadge, ensureFontsLoaded, applyFont, promptForPassword, openCollabModal, openScheduleDeleteModal, openSubtitleModal, openSettingsModal } from "./features.js";
 
@@ -72,7 +72,7 @@ export async function handleJoinPublicNote(shareId){
   }
 }
 export function noteFingerprint(n){
-  return [n.title||"",stripHTML(n.body||"").slice(0,400),n.color||"default",n.pinned?"1":"0",(n.labels||[]).join(","),(n.collaborators||[]).length,n.locked?"1":"0",n.publicShare?"1":"0",n.removed?"1":"0",n.deleted?"1":"0",n.scheduledDeleteAt?`sd${n.scheduledDeleteAt}`:""].join("|");
+  return [n.title||"",stripHTML(n.body||"").slice(0,400),n.color||"default",n.theme||"default",n.pinned?"1":"0",(n.labels||[]).join(","),(n.collaborators||[]).length,n.locked?"1":"0",n.publicShare?"1":"0",n.removed?"1":"0",n.deleted?"1":"0",n.scheduledDeleteAt?`sd${n.scheduledDeleteAt}`:""].join("|");
 }
 export function updateDrawerCounts(){
   const removedCount=state.notes.filter(n=>n.removed&&!n.deleted).length;
@@ -156,7 +156,8 @@ export function updateNoteCardInPlace(card,note){
 export function createNoteCard(note){
   const card=document.createElement("article");
   card.className="note-card";card.dataset.id=note.id;
-  card.dataset.color=normalizeColor(note.color);card.dataset.fp=noteFingerprint(note);
+  card.dataset.color=normalizeColor(note.color);card.dataset.noteTheme=normalizeTheme(note.theme);
+  if(note.pinned)card.classList.add("is-pinned");card.dataset.fp=noteFingerprint(note);
   card.tabIndex=0;card.setAttribute("role","button");
   card.setAttribute("aria-label",note.title||"Untitled note");
   applyFont(card,note.owner);
@@ -334,6 +335,8 @@ export function openNoteMenu(noteId,anchorEl){
   const hasSchedule=Boolean(note.scheduledDeleteAt);
   noteContextMenu.innerHTML=`
     <div class="context-colors"></div>
+    <div class="context-label">Theme</div>
+    <div class="context-themes">${NOTE_THEMES.map(([id,name,icon])=>`<button type="button" class="theme-chip ${normalizeTheme(note.theme)===id?"active":""}" data-set-theme="${id}"><span aria-hidden="true">${icon}</span>${name}</button>`).join("")}</div>
     <button class="context-item" data-action="label"><i class="fa-solid fa-tag"></i> Add label</button>
     <button class="context-item" data-action="collab"><i class="fa-solid fa-users"></i> Collaborators</button>
     <button class="context-item" data-action="copy"><i class="fa-regular fa-copy"></i> Make a copy</button>
@@ -353,7 +356,11 @@ export function openNoteMenu(noteId,anchorEl){
   let left=r.right-mw;let top=r.bottom+6;
   if(left<8)left=8;
   if(top+mh>window.innerHeight-8)top=r.top-mh-6;
+  top=Math.max(8,Math.min(top,window.innerHeight-mh-8));
   noteContextMenu.style.left=`${left}px`;noteContextMenu.style.top=`${top}px`;
+  noteContextMenu.querySelectorAll("[data-set-theme]").forEach(btn=>{
+    btn.addEventListener("click",()=>{closeNoteMenu();changeNoteTheme(noteId,btn.dataset.setTheme);});
+  });
   noteContextMenu.querySelectorAll("[data-action]").forEach(btn=>{
     btn.addEventListener("click",()=>{
       const action=btn.dataset.action;closeNoteMenu();
@@ -376,12 +383,18 @@ export async function changeNoteColor(noteId,color){
   try{await updateDoc(doc(db,"notes",noteId),{color:normalizeColor(color),updatedAt:serverTimestamp(),updatedBy:state.currentUser.uid,updatedByName:state.currentUser.displayName||"User",updatedByPhoto:state.currentUser.photoURL||"",clientUpdatedAt:Date.now()});}
   catch(e){toast("Could not change color.","error");}
 }
+export async function changeNoteTheme(noteId,theme){
+  if(!state.currentUser)return;
+  try{
+    await updateDoc(doc(db,"notes",noteId),{theme:normalizeTheme(theme),updatedAt:serverTimestamp(),updatedBy:state.currentUser.uid,updatedByName:state.currentUser.displayName||"User",updatedByPhoto:state.currentUser.photoURL||"",clientUpdatedAt:Date.now()});
+  }catch(e){toast("Could not change theme.","error");}
+}
 export async function makeCopyOfNote(noteId){
   const note=state.notes.find(n=>n.id===noteId);if(!note||!state.currentUser)return;
   try{
     await addDoc(collection(db,"notes"),{
       title:note.title?`${note.title} (copy)`:"Copy",
-      body:sanitizeHTML(note.body||""),color:note.color||"default",pinned:false,
+      body:sanitizeHTML(note.body||""),color:note.color||"default",theme:normalizeTheme(note.theme),pinned:false,
       labels:note.labels||[],owner:state.currentUser.uid,ownerName:state.currentUser.displayName||"User",
       ownerPhoto:state.currentUser.photoURL||"",collaborators:[],visibleTo:[state.currentUser.uid],
       fontOwner:state.currentUser.uid,locked:false,deleted:false,removed:false,publicShare:false,shareId:null,
