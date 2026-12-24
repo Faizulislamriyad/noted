@@ -638,3 +638,23 @@ a.drawer-item{text-decoration:none;flex-shrink:0}
   .user-btn .avatar{width:32px;height:32px}
   .search-box{border-radius:999px;padding:0 16px}
 }
+
+/* ═══ Theme chip icons, More Tools weight ═══ */
+.theme-chip i{width:14px;flex-shrink:0;text-align:center;color:var(--text-muted);font-size:11px}
+.theme-chip.active i{color:var(--accent)}
+a.drawer-item{font-weight:400}
+
+/* ═══ Version details ═══ */
+#mobile-more-wrap{display:none}
+#mobile-more-menu{width:200px}
+@media(max-width:900px){
+  #version-btn{display:none}
+  #mobile-more-wrap{display:block}
+}
+.version-panel{max-width:520px}
+.version-item{margin-bottom:10px;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.version-item summary{display:flex;align-items:center;gap:10px;padding:12px 14px;font-size:14px;font-weight:700;cursor:pointer}
+.version-item summary small{margin-left:auto;color:var(--text-muted);font-size:11px;font-weight:600}
+.version-item[open] summary{border-bottom:1px solid var(--sep)}
+.version-item h4{margin:12px 14px 4px;font-size:11px;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em}
+.version-item ul{margin:0 0 12px;padding:0 14px 0 30px;font-size:13px;line-height:1.7}

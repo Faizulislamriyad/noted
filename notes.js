@@ -336,7 +336,7 @@ export function openNoteMenu(noteId,anchorEl){
   noteContextMenu.innerHTML=`
     <div class="context-colors"></div>
     <div class="context-label">Theme</div>
-    <div class="context-themes">${NOTE_THEMES.map(([id,name,icon])=>`<button type="button" class="theme-chip ${normalizeTheme(note.theme)===id?"active":""}" data-set-theme="${id}"><span aria-hidden="true">${icon}</span>${name}</button>`).join("")}</div>
+    <div class="context-themes">${NOTE_THEMES.map(([id,name,icon])=>`<button type="button" class="theme-chip ${normalizeTheme(note.theme)===id?"active":""}" data-set-theme="${id}"><i class="fa-solid ${icon}" aria-hidden="true"></i>${name}</button>`).join("")}</div>
     <button class="context-item" data-action="label"><i class="fa-solid fa-tag"></i> Add label</button>
     <button class="context-item" data-action="collab"><i class="fa-solid fa-users"></i> Collaborators</button>
     <button class="context-item" data-action="copy"><i class="fa-regular fa-copy"></i> Make a copy</button>

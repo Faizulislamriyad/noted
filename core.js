@@ -51,7 +51,7 @@ try{getAnalytics(firebaseApp);}catch(e){console.warn(e);}
 export const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 setPersistence(auth,browserLocalPersistence).catch(e=>console.warn("Persistence:",e));
 export const $=id=>document.getElementById(id);
-export const NOTE_THEMES=[["default","Default","📝"],["winter","Winter","❄️"],["eid","Eid","🌙"],["summer","Summer","☀️"],["party","Party","🎉"],["newyear","New Year 2027","🎆"]];
+export const NOTE_THEMES=[["default","Default","fa-note-sticky"],["winter","Winter","fa-snowflake"],["eid","Eid","fa-moon"],["summer","Summer","fa-sun"],["party","Party","fa-gift"],["newyear","New Year 2027","fa-champagne-glasses"]];
 export const normalizeTheme=t=>NOTE_THEMES.some(([id])=>id===t)?t:"default";
 export const appLoader=$("app-loader"),authScreen=$("auth-screen"),appRoot=$("app");
 export const googleSigninBtn=$("google-signin-btn"),authError=$("auth-error");

@@ -74,6 +74,17 @@
         <button class="icon-btn" id="theme-toggle" type="button" title="Toggle theme" aria-label="Toggle theme">
           <i class="fa-solid fa-moon"></i>
         </button>
+        <button class="icon-btn" id="version-btn" type="button" title="Version details" aria-label="Version details">
+          <i class="fa-solid fa-circle-info"></i>
+        </button>
+        <div class="user-menu-wrap" id="mobile-more-wrap">
+          <button class="icon-btn" id="mobile-more-btn" type="button" title="More" aria-label="More">
+            <i class="fa-solid fa-ellipsis-vertical"></i>
+          </button>
+          <div class="user-menu hidden" id="mobile-more-menu">
+            <button class="menu-item" id="mobile-version-btn" type="button"><i class="fa-solid fa-circle-info"></i> Version Details</button>
+          </div>
+        </div>
         <div class="user-menu-wrap">
           <button class="user-btn" id="user-menu-btn" type="button" aria-label="Account menu">
             <span id="user-avatar"></span><i class="fa-solid fa-chevron-down chevron"></i>
@@ -498,6 +509,67 @@
         <button class="text-btn" id="schedule-delete-close-footer" type="button">Close</button>
         <button class="primary-btn" id="schedule-delete-confirm-btn" type="button">Schedule</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="version-modal" aria-hidden="true">
+  <div class="modal-panel version-panel" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-circle-info"></i> Version Details</h2>
+      <button class="icon-btn" id="version-close-btn" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-sub">Current version: <strong>5.0</strong></p>
+      <details class="version-item" open>
+        <summary>Version 5.0<small>Current</small></summary>
+        <h4>New features</h4>
+        <ul>
+          <li>Version Details screen (header on desktop, 3-dot menu on phone)</li>
+        </ul>
+        <h4>Improvements</h4>
+        <ul>
+          <li>Note theme options now use clean icons</li>
+          <li>More Tools links use normal text weight</li>
+        </ul>
+      </details>
+      <details class="version-item">
+        <summary>Version 4.9.9<small>Previous</small></summary>
+        <h4>New features</h4>
+        <ul>
+          <li>Note themes: Default, Winter, Eid, Summer, Party and New Year 2027</li>
+          <li>Glowing border on pinned notes in night mode</li>
+          <li>More Tools section in the side menu</li>
+          <li>Tab key indents text inside notes</li>
+        </ul>
+        <h4>Improvements</h4>
+        <ul>
+          <li>Cleaner header on phones</li>
+          <li>New tagline and hosting notice on the sign-in page</li>
+        </ul>
+        <h4>Bugs fixed</h4>
+        <ul>
+          <li>Code spacing and line breaks were lost in note previews</li>
+          <li>Reminder text appeared bold on desktop</li>
+        </ul>
+      </details>
+      <details class="version-item">
+        <summary>Version 4.9.8<small>Older</small></summary>
+        <h4>New features</h4>
+        <ul>
+          <li>Floating notification button on phones</li>
+          <li>Custom font applies to reminders too</li>
+        </ul>
+        <h4>Improvements</h4>
+        <ul>
+          <li>Notifications are marked read when the panel is closed</li>
+          <li>Collaborators are added or removed instantly</li>
+        </ul>
+        <h4>Bugs fixed</h4>
+        <ul>
+          <li>Reminders disappeared after refreshing the page</li>
+        </ul>
+      </details>
     </div>
   </div>
 </div>
